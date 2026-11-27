@@ -83,3 +83,7 @@ Thumbs.db
 # ---- Local AI-assistant / agent tooling ----
 .multica/
 .claude/settings.local.json
+.claude/settings.json
+CLAUDE.md
+.gitattributes
+graphify-out/
