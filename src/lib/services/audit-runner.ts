@@ -91,7 +91,7 @@ function progressRecorder(job: AuditJob) {
   };
 }
 
-function runEngine(bin: string, args: string[], opts: { timeoutMs: number; signal?: AbortSignal; onProgress: (event: unknown) => void }) {
+export function runEngine(bin: string, args: string[], opts: { timeoutMs: number; signal?: AbortSignal; onProgress: (event: unknown) => void }) {
   return new Promise<{ code: number | null; stderr: string }>((resolve, reject) => {
     if (opts.signal?.aborted) return reject(new Error("Audit cancelled"));
     // Own process group: the engine is usually a venv shim that starts Python, and both must die together.

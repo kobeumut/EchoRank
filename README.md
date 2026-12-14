@@ -57,6 +57,14 @@ engine (`services/crawler`) that the web app can run for every audit.
   ([details](docs/mcp.md#site-assistant-chatbot)).
 - **MCP server for coding agents.** Claude Code, Codex and any MCP client can read scores, prioritized fixes with ready-made
   snippets, pages and AutoGEO rewrites, mark fixes resolved and re-run audits ([setup](docs/mcp.md)).
+- **Catalog Guard (product checks).** Reads every product page of a shop like a search bot inside configurable night
+  windows, checks SEO / GEO / Schema.org, INCI spelling, cosmetic and food-supplement claims, optionally compares
+  products with the manufacturer's own site (found automatically per brand), notifies through Nextcloud Talk and tracks
+  fixes as Workhub / Deck tasks that EchoRank verifies before closing ([details](docs/catalog-guard.md)).
+- **Marketing Hub (AI agent team).** An orchestrator plans a task graph for a marketing goal and nine specialist agents
+  (strategy, research, creative, copy, social, influencer, performance, e-commerce, quality) do the work, hand tasks
+  over, delegate sub-tasks and stop at human approval gates. Runs in-process with a DB-backed queue, no n8n
+  ([details](docs/marketing-hub.md)).
 - **Scheduled reports.** Daily and weekly reports (HTML / PDF / JSON) delivered by e-mail or webhook.
 - **English and Turkish UI**, with English as the default and fallback ([details](#internationalization)).
 
@@ -529,6 +537,8 @@ Tests never call paid providers: HTTP is mocked and the database is a throw-away
 | [`docs/autogeo.md`](docs/autogeo.md) | AutoGEO content metrics, rewrites and Content Studio |
 | [`docs/bot-simulator.md`](docs/bot-simulator.md) | Live AI crawler simulation, WAF and render diagnosis |
 | [`docs/wikidata.md`](docs/wikidata.md) | Wikidata reconciliation and JSON-LD `@graph` |
+| [`docs/catalog-guard.md`](docs/catalog-guard.md) | Product checks, monitoring windows, manufacturer comparison, Dify regulation search, Nextcloud tasks |
+| [`docs/marketing-hub.md`](docs/marketing-hub.md) | Marketing Hub: agent team, orchestration engine, approval gates, worker, API |
 | [`services/crawler/README.md`](services/crawler/README.md) | Python engine: CLIs, graph model, scoring pillars |
 
 ## Contributing, security and license

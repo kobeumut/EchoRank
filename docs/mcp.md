@@ -48,13 +48,13 @@ The server is stateless: it offers tools only, with no sessions and no server-in
 
 ### Streamable HTTP (`POST /api/mcp`)
 
-Use this when the Next.js server is running, locally or deployed. With `API_TOKEN` set, the proxy requires `Authorization: Bearer <API_TOKEN>`. Without it, the endpoint is open, like the rest of the API. Requests that carry a foreign `Origin` header are rejected (DNS-rebinding guard). Responses are plain JSON, notifications get `202`, and `GET` / `DELETE` return `405`.
+Use this when the Next.js server is running, locally or deployed. With `API_TOKEN` set, the proxy requires `Authorization: Bearer <token>`, where the token is either `API_TOKEN` itself or a personal token created under **Settings → API tokens (MCP)** (`ert_…`). Personal tokens are stored as hashes, shown once, carry a last-used time and can be revoked one by one; they work on every API route except token management (`/api/settings/tokens`). Without `API_TOKEN` the endpoint is open, like the rest of the API, and no token is issued. Requests that carry a foreign `Origin` header are rejected (DNS-rebinding guard). Responses are plain JSON, notifications get `202`, and `GET` / `DELETE` return `405`.
 
 **Claude Code:**
 
 ```bash
 claude mcp add --transport http echorank http://localhost:3000/api/mcp \
-  --header "Authorization: Bearer $API_TOKEN"
+  --header "Authorization: Bearer $API_TOKEN"   # or a personal ert_… token
 # add --scope project to share it with the team through .mcp.json
 ```
 

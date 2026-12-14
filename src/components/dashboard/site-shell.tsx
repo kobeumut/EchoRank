@@ -36,6 +36,8 @@ export function useSite() {
 const TABS = [
   { href: "", labelKey: "sites.tabs.overview" },
   { href: "/actions", labelKey: "sites.tabs.actions" },
+  { href: "/products", labelKey: "sites.tabs.products" },
+  { href: "/marketing", labelKey: "sites.tabs.marketing" },
   { href: "/studio", labelKey: "sites.tabs.studio" },
   { href: "/graph", labelKey: "sites.tabs.graph" },
   { href: "/bots", labelKey: "sites.tabs.bots" },

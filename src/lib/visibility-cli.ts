@@ -189,8 +189,8 @@ export async function listCliModels(cli: CliName, bin: string): Promise<CliModel
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
 
-export async function askCli(prompt: string, config: CliConfig): Promise<SearchAnswer> {
-  const timeoutMs = cliTimeoutMs();
+/** `timeoutMs`: callers with long deliverables (Marketing Hub agents) pass their own budget; default LLM_CLI_TIMEOUT_MS. */
+export async function askCli(prompt: string, config: CliConfig, timeoutMs = cliTimeoutMs()): Promise<SearchAnswer> {
   const cwd = mkdtempSync(path.join(tmpdir(), "geo-cli-"));
   try {
     const { args, stdin } = invocation(config, prompt, cwd, timeoutMs);

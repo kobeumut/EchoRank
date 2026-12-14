@@ -1,0 +1,255 @@
+{
+  "version": "2026.11.1",
+  "language": "tr",
+  "note": "Turkish claim lexicon for product pages. Patterns are Python regular expressions matched against ASCII-folded lower-case sentences (ı/İ→i, ş→s, ğ→g, ç→c, ö→o, ü→u), so write them without Turkish letters. A sentence that matches an exception pattern of the same rule is ignored. The lists are a first draft: every finding they produce is marked for human review until they are verified against the regulation text (Kozmetik Yönetmeliği, Türk Gıda Kodeksi Takviye Edici Gıdalar Tebliği, Türk Gıda Kodeksi Etiketleme ve Tüketicileri Bilgilendirme Yönetmeliği).",
+  "verified": false,
+  "cosmetic": {
+    "medical_claim": {
+      "patterns": [
+        "\\btedavi (eder|eden|ediyor|edebilir|etmek|etmeye|edici)\\w*",
+        "\\b(akne|sivilce|egzama|ekzama|sedef|rozasea|dermatit|atopik dermatit|mantar|sigil|uyuz|yara|enfeksiyon|iltihap|melazma|vitiligo|kepek|sac dokulmesi)\\w*\\s+(\\w+\\s+){0,3}(tedavi\\w*|iyilestir\\w*|gecir\\w*|yok eder\\w*|ortadan kaldir\\w*|onler\\w*|onleyici\\w*)",
+        "\\b(akne|egzama|ekzama|sedef|rozasea|dermatit|mantar|enfeksiyon)\\w*\\s+tedavisi\\w*",
+        "\\biyilestir(ir|ici|en|me)\\w*",
+        "\\bsifa\\w*",
+        "\\bhastalig\\w*\\s+(\\w+\\s+){0,2}(onler|tedavi|iyilestir)\\w*",
+        "\\b(antibakteriyel|antifungal|antiviral|antiseptik) (etki|tedavi)\\w*"
+      ],
+      "exceptions": [
+        "tedavi (surecinde|suresince|sirasinda|sonrasinda|sonrasi|gorenler|goren|alan|alanlar)",
+        "tedavilere (destek|eslik)",
+        "(medikal|dermatolojik|tibbi) tedavi\\w* (sirasinda|suresince|eslik|destek|tamamlayici)",
+        "gorunum\\w*\\s+(\\w+\\s+){0,3}iyilestir\\w*",
+        "iyilestir\\w*\\s+(\\w+\\s+){0,2}gorunum"
+      ]
+    },
+    "absolute_claim": {
+      "patterns": [
+        "\\bkesin (cozum|sonuc|etki)\\w*",
+        "\\bmucize\\w*",
+        "%\\s?100\\s+(etkili|etki|garanti|sonuc|basari|kesin)\\w*",
+        "\\byuzde\\s?yuz\\s+(etkili|etki|garanti|sonuc|basari)\\w*",
+        "\\bgaranti(li|lidir|ler|ler)?\\b",
+        "\\bgaranti eder\\w*",
+        "\\bkalici olarak (yok|gider|temizle|kaldir)\\w*",
+        "\\bkalici cozum\\w*",
+        "\\btamamen (yok eder|ortadan kaldirir|giderir)\\w*",
+        "\\bsonsuza (dek|kadar)\\b",
+        "\\b(ilk|tek) kullanimda (yok|gecir|gider)\\w*"
+      ],
+      "exceptions": [
+        "(iade|teslimat|kargo|orijinallik|orjinal|urun) garanti",
+        "garanti (belgesi|kapsami|suresi)"
+      ]
+    },
+    "free_from_claim": {
+      "patterns": [
+        "\\b[a-z]+\\s+(icermez|icermeyen|icermemektedir|icermiyor|barindirmaz|barindirmayan)\\b",
+        "\\b[a-z]+[- ]free\\b",
+        "\\bhipoalerjenik\\w*",
+        "\\balerji (yapmaz|yapmayan|riski yok)\\w*",
+        "\\b(parabensiz|parfumsuz|alkolsuz|sulfatsiz|silikonsuz)\\b"
+      ],
+      "exceptions": []
+    },
+    "drug_confusion": {
+      "patterns": [
+        "\\bilac(i|lar|larin|lardan|tir|dir)?\\b",
+        "\\b(dozaj|dozu|dozlar|gunluk doz)\\b",
+        "\\brecete(li|siz)?\\b",
+        "\\b(merhem|pomad) (tedavi|ilac)\\w*"
+      ],
+      "exceptions": [
+        "ilac (degildir|degil)",
+        "ilac (kullanan|kullaniyor|kullananlar|tedavisi goren)\\w*",
+        "ilaclarla etkilesim",
+        "ilac(lar)? ile birlikte"
+      ]
+    }
+  },
+  "supplement": {
+    "disease_claim": {
+      "patterns": [
+        "\\b(diyabet|seker hastaligi|kanser|tumor|tansiyon|hipertansiyon|kalp hastaligi|kalp krizi|inme|felc|alzheimer|demans|depresyon|enfeksiyon|grip|nezle|soguk alginligi|covid|korona|osteoporoz|kemik erimesi|romatizma|artrit|migren|ulser|gastrit|astim|anemi|kansizlik|hepatit|bobrek tasi|prostat|kabizlik|ishal|hemoroid|varis|akne|egzama|sedef|uykusuzluk|insomnia|obezite)\\w*\\s+(\\w+\\s+){0,4}(onler|onleyici|onlemeye|tedavi|iyilestir|iyi gelir|iyi gelen|gecir|giderir|duzeltir|bitirir|karsi etkili|karsi koruma|karsi korur|ortadan kaldirir)\\w*",
+        "\\b(tansiyon|kan sekeri|seker|kolesterol|trigliserit|kan basinci)\\w*\\s+(\\w+\\s+){0,2}(dusurur|dusuren|dusurmeye|duzenler|dengeler)\\w*",
+        "\\b(kanser|tumor|diyabet|tansiyon)\\w*\\s+(riskini|riski)\\s+(\\w+\\s+){0,1}(azaltir|dusurur|onler)\\w*",
+        "\\bhastalik\\w*\\s+(\\w+\\s+){0,3}(onler|tedavi|iyilestir|iyi gelir|karsi korur)\\w*"
+      ],
+      "exceptions": [
+        "hastaliklarin onlenmesi veya tedavi edilmesi amaciyla kullanilmaz",
+        "hastaliklarin (onlenmesi|tedavisi) (veya|ya da) (tedavi edilmesi|onlenmesi)? ?amaciyla kullanilmaz",
+        "normal\\s+(\\w+\\s+){0,4}(korunmasina|surdurulmesine|isleyisine|olusumuna)\\s+katki"
+      ]
+    },
+    "drug_claim": {
+      "patterns": [
+        "\\bilac(i|lar|tir|dir)?\\b",
+        "\\brecetesiz ilac\\w*",
+        "\\btedavi (edici|eder|eden)\\w*",
+        "\\bsifa\\w*",
+        "\\bdeva\\b",
+        "\\bdogal antibiyotik\\w*"
+      ],
+      "exceptions": [
+        "ilac (degildir|degil)",
+        "ilac (kullanan|kullaniyor|kullananlar|kullaniyorsaniz|tedavisi goren)\\w*",
+        "ilac(lar)? (ile|ilac)? ?(birlikte|etkilesim)",
+        "ilaclarla etkilesim",
+        "hastaliklarin onlenmesi veya tedavi edilmesi amaciyla kullanilmaz"
+      ]
+    },
+    "health_claim_review": {
+      "patterns": [
+        "\\bbagisiklig\\w*\\s+(\\w+\\s+){0,2}(guclendir|destekle|artir|yukselt)\\w*",
+        "\\bbagisiklik sistemini? (guclendir|destekle|artir)\\w*",
+        "\\benerji (verir|verici|kazandirir|saglar)\\w*",
+        "\\byorgunlug\\w*\\s+(\\w+\\s+){0,1}(azaltir|giderir|onler)\\w*",
+        "\\b(zayiflatir|zayiflatici|kilo verdirir|kilo vermeye|yag yakar|yag yakici|metabolizmayi hizlandir)\\w*",
+        "\\bdetoks\\w*",
+        "\\b(hafiza|hafizayi|zihin|odaklanma|konsantrasyon)\\w*\\s+(\\w+\\s+){0,1}(guclendir|artir|destekle|gelistir)\\w*",
+        "\\b(kemik|eklem|kas|sac|tirnak|cilt|kalp|beyin|bagirsak|sindirim)\\w*\\s+(\\w+\\s+){0,2}(guclendir|destekle|onarir|yeniler|korur)\\w*",
+        "\\bsac dokulmesi\\w*\\s+(\\w+\\s+){0,1}(onler|azaltir|durdurur)\\w*",
+        "\\b(stres|uyku|kaygi)\\w*\\s+(\\w+\\s+){0,1}(azaltir|giderir|duzenler)\\w*"
+      ],
+      "exceptions": [
+        "katkida bulunur",
+        "katki saglar"
+      ]
+    },
+    "absolute_claim": {
+      "patterns": [
+        "\\bmucize\\w*",
+        "%\\s?100\\s+(etkili|etki|garanti|sonuc|basari|kesin)\\w*",
+        "\\byuzde\\s?yuz\\s+(etkili|etki|garanti|sonuc|basari)\\w*",
+        "\\bgarantili (zayiflama|kilo|sonuc)\\w*",
+        "\\bgarantili\\b",
+        "\\bkesin (cozum|sonuc|etki)\\w*",
+        "\\b(hizli|kesin|kalici) (zayiflama|kilo kaybi)\\w*",
+        "\\byan etkisi? (yoktur|yok|olmayan|bulunmaz)\\w*"
+      ],
+      "exceptions": [
+        "(iade|teslimat|kargo|orijinallik|orjinal) garanti"
+      ]
+    },
+    "mandatory_statements": [
+      {
+        "id": "not_medicine",
+        "patterns": [
+          "hastaliklarin onlenmesi\\w* (veya|ya da) tedavi edilmesi amaciyla kullanilmaz",
+          "ilac degildir"
+        ],
+        "stems": [
+          "hastalik",
+          "onlenmesi",
+          "tedavi",
+          "amaciyla",
+          "kullanilmaz"
+        ]
+      },
+      {
+        "id": "not_substitute",
+        "patterns": [
+          "(normal|dengeli|cesitli)\\w* (ve \\w+ )?beslenmenin yerine (gecmez|kullanilmaz|kullanilmamalidir)"
+        ],
+        "stems": [
+          "beslenme",
+          "yerine",
+          "gecmez"
+        ]
+      },
+      {
+        "id": "do_not_exceed",
+        "patterns": [
+          "(tavsiye|onerilen|onerilmis)\\w* (edilen )?gunluk (porsiyon|doz|miktar)\\w* (asmayiniz|asilmamalidir|asmayin)"
+        ],
+        "stems": [
+          "gunluk",
+          "porsiyon",
+          "asmayiniz"
+        ]
+      },
+      {
+        "id": "keep_away_children",
+        "patterns": [
+          "cocuklarin (ulasamayacagi|erisemeyecegi|goremeyecegi)\\w* (yerde|yerlerde)"
+        ],
+        "stems": [
+          "cocuklarin",
+          "ulasamayacagi",
+          "sakla"
+        ]
+      },
+      {
+        "id": "consult_doctor",
+        "patterns": [
+          "(hamile|gebe|emziren|ilac kullanan|kronik)\\w*.{0,80}(doktor|hekim)\\w* (danis|onay)\\w*"
+        ],
+        "stems": [
+          "hamile",
+          "emziren",
+          "doktor",
+          "danis"
+        ]
+      }
+    ],
+    "dosage_patterns": [
+      "\\bgunde\\s+(\\d+|bir|iki|uc|dort)\\b",
+      "\\b(\\d+|bir|iki|uc)\\s*(tablet|kapsul|olcek|sase|damla|ml|tablete?|kapsule?|softjel|pastil|efervesan)\\w*\\s+(\\w+\\s+){0,4}(alin|kullan|tuket|alinmasi|alinir|onerilir|tavsiye)\\w*",
+      "\\b(gunluk|onerilen) (porsiyon|doz|kullanim miktar)\\w*",
+      "\\bservis (miktari|miktar|olcusu)\\b",
+      "\\bporsiyon\\w*\\s*:"
+    ]
+  },
+  "warning_actives": {
+    "actives": {
+      "retinoid": [
+        "\\bretinol\\b",
+        "\\bretinal\\b",
+        "\\bretinaldehyde\\b",
+        "\\bretinyl (palmitate|retinoate|propionate)\\b",
+        "\\bhydroxypinacolone retinoate\\b"
+      ],
+      "aha": [
+        "\\bglycolic acid\\b",
+        "\\blactic acid\\b",
+        "\\bmandelic acid\\b",
+        "\\bglikolik asit\\b",
+        "\\blaktik asit\\b",
+        "\\bmandelik asit\\b",
+        "\\baha\\b"
+      ],
+      "bha": [
+        "\\bsalicylic acid\\b",
+        "\\bsalisilik asit\\b",
+        "\\bbha\\b"
+      ],
+      "hydroquinone": [
+        "\\bhydroquinone\\b",
+        "\\bhidrokinon\\b"
+      ],
+      "benzoyl_peroxide": [
+        "\\bbenzoyl peroxide\\b",
+        "\\bbenzoil peroksit\\b"
+      ]
+    },
+    "cues": [
+      "gunes",
+      "spf",
+      "uv",
+      "hamile",
+      "gebe",
+      "emziren",
+      "tahris",
+      "kizariklik",
+      "hassasiyet",
+      "yama test",
+      "patch test",
+      "goz cevresi",
+      "gozle temas",
+      "doktor",
+      "dermatolog",
+      "kesin\\w* (kullanmayin|kullanilmamalidir)",
+      "aksam kullan",
+      "gece kullan"
+    ]
+  }
+}

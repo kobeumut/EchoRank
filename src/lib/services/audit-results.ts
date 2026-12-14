@@ -13,6 +13,7 @@ import {
 import { HttpError, notFound } from "../http";
 import { preserveManualReconciliation, restoreManualLinks } from "./wikidata";
 import { AUTOGEO_RULE_PREFIX, autoGeoReportSchema, autogeoToActionItems, summarizeAutoGeo } from "./autogeo";
+import { isCatalogRule } from "../catalog/rule-ids";
 import { storeAutoGeoReport } from "./autogeo-suggestions";
 
 type SuggestionStats = Awaited<ReturnType<typeof storeAutoGeoReport>>;
@@ -103,7 +104,7 @@ export const auditResultSchema = z.object({
 export type AuditResultInput = z.infer<typeof auditResultSchema>;
 export type CrawlRecordsInput = NonNullable<AuditResultInput["crawl"]>;
 
-const OPEN: string[] = ["open", "in_progress"];
+const OPEN: string[] = ["open", "in_progress", "verifying"];
 const MAX_ACTION_ITEMS = 500;
 const jsonValue = (v: unknown) => (v == null ? Prisma.DbNull : (v as Prisma.InputJsonValue));
 const itemKey = (i: { ruleId?: string | null; title: string; targetUrl?: string | null }) =>
@@ -253,10 +254,11 @@ export async function applyAuditResult(siteId: string, auditId: string, input: A
         });
       }
 
-      const existing = await tx.actionItem.findMany({
+      // Catalog Guard items (product.*, compliance.* ...) are owned by the catalog monitor, not by GEO audits.
+      const existing = (await tx.actionItem.findMany({
         where: { siteId, status: { in: [...OPEN, "dismissed"] } },
         orderBy: { createdAt: "asc" },
-      });
+      })).filter((i) => !isCatalogRule(i.ruleId));
       const byKey = new Map(existing.map((i) => [itemKey(i), i]));
       const stats = { created: 0, updated: 0, resolved: 0, skippedDismissed: 0 };
       const touched = new Set<string>();
@@ -341,6 +343,7 @@ export async function listActionItems(siteId: string, q: z.infer<typeof actionLi
     where: { siteId, status: { in: q.status }, category: q.category, impact: q.impact },
     orderBy: [{ priority: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     take: q.limit,
+    include: { taskLink: { select: { taskUrl: true, provider: true } } },
   });
   return items;
 }

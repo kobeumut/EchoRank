@@ -39,10 +39,12 @@ export const RELATION_TYPES = [
 export const LLM_MODELS = ["chatgpt", "gemini", "claude", "perplexity", "copilot", "other"] as const;
 export const CITATION_STATUSES = ["cited", "mentioned", "none"] as const;
 
-export const ACTION_CATEGORIES = ["crawler", "schema", "content", "authority", "technical"] as const;
+/** product / accuracy / compliance: Catalog Guard findings (per-product checks, manufacturer differences, regulation). */
+export const ACTION_CATEGORIES = ["crawler", "schema", "content", "authority", "technical", "product", "accuracy", "compliance"] as const;
 export const ACTION_IMPACTS = ["high", "medium", "low"] as const;
 export const ACTION_EFFORTS = ["high", "medium", "low"] as const;
-export const ACTION_STATUSES = ["open", "in_progress", "resolved", "dismissed"] as const;
+/** verifying = the linked task was marked done and EchoRank is re-checking the page before resolving the item. */
+export const ACTION_STATUSES = ["open", "in_progress", "verifying", "resolved", "dismissed"] as const;
 
 export const REPORT_FREQUENCIES = ["daily", "weekly"] as const;
 export const SUBMISSION_STATUSES = ["queued", "sent", "failed"] as const;
@@ -88,3 +90,29 @@ export type AutoGeoRuleType = (typeof AUTOGEO_RULE_TYPES)[number];
 export type SuggestionStatus = (typeof SUGGESTION_STATUSES)[number];
 export type QueryIntent = (typeof QUERY_INTENTS)[number];
 export type QueryLanguage = (typeof QUERY_LANGUAGES)[number];
+
+// ---- Catalog Guard ----
+export const SEVERITIES = ["critical", "major", "minor"] as const;
+export const PRODUCT_KINDS = ["cosmetic", "supplement", "medical_device", "other"] as const;
+export const PRODUCT_STATUSES = ["active", "removed", "unreachable"] as const;
+export const MONITOR_KINDS = ["discovery", "product_check", "manufacturer", "site_audit", "task_sync", "digest"] as const;
+export const MONITOR_RUN_STATUSES = ["running", "completed", "partial", "failed", "window_closed"] as const;
+export const NOTIFICATION_KINDS = ["finding", "digest", "verification_failed", "verification_passed", "task_overdue", "run_summary", "marketing"] as const;
+export const NOTIFICATION_SEVERITIES = ["critical", "major", "minor", "info"] as const;
+export const NOTIFICATION_CHANNELS = ["in_app", "email", "webhook", "nextcloud_talk", "nextcloud_notify"] as const;
+export const TASK_PROVIDERS = ["workhub", "nextcloud_deck"] as const;
+export const BRAND_DISCOVERY_STATUSES = ["pending", "searching", "found", "needs_review", "not_found", "overridden"] as const;
+export const COMPARE_FREQUENCIES = ["window", "daily", "weekly", "monthly"] as const;
+export const MATCH_METHODS = ["gtin", "family_size", "llm", "manual"] as const;
+export const MATCH_STATUSES = ["suggested", "confirmed", "rejected"] as const;
+export const SOURCE_TYPES = ["brand_site", "open_beauty_facts", "open_food_facts", "manual"] as const;
+export const DISCREPANCY_STATUSES = ["open", "accepted", "ignored", "resolved"] as const;
+
+export type Severity = (typeof SEVERITIES)[number];
+export type ProductKind = (typeof PRODUCT_KINDS)[number];
+export type MonitorKind = (typeof MONITOR_KINDS)[number];
+export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
+export type NotificationSeverity = (typeof NOTIFICATION_SEVERITIES)[number];
+export type NotificationChannel = (typeof NOTIFICATION_CHANNELS)[number];
+export type TaskProviderId = (typeof TASK_PROVIDERS)[number];
+export type CompareFrequency = (typeof COMPARE_FREQUENCIES)[number];

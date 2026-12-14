@@ -11,6 +11,7 @@ import en_api from "@locales/en/api.json";
 import en_auth from "@locales/en/auth.json";
 import en_autogeo from "@locales/en/autogeo.json";
 import en_bot_simulator from "@locales/en/bot_simulator.json";
+import en_catalog from "@locales/en/catalog.json";
 import en_bots from "@locales/en/bots.json";
 import en_botsim from "@locales/en/botsim.json";
 import en_chat from "@locales/en/chat.json";
@@ -22,7 +23,9 @@ import en_eeat from "@locales/en/eeat.json";
 import en_engine from "@locales/en/engine.json";
 import en_entities from "@locales/en/entities.json";
 import en_graph from "@locales/en/graph.json";
+import en_guard from "@locales/en/guard.json";
 import en_labels from "@locales/en/labels.json";
+import en_marketing from "@locales/en/marketing.json";
 import en_misc from "@locales/en/misc.json";
 import en_overview from "@locales/en/overview.json";
 import en_queries from "@locales/en/queries.json";
@@ -45,6 +48,7 @@ import tr_api from "@locales/tr/api.json";
 import tr_auth from "@locales/tr/auth.json";
 import tr_autogeo from "@locales/tr/autogeo.json";
 import tr_bot_simulator from "@locales/tr/bot_simulator.json";
+import tr_catalog from "@locales/tr/catalog.json";
 import tr_bots from "@locales/tr/bots.json";
 import tr_botsim from "@locales/tr/botsim.json";
 import tr_chat from "@locales/tr/chat.json";
@@ -56,7 +60,9 @@ import tr_eeat from "@locales/tr/eeat.json";
 import tr_engine from "@locales/tr/engine.json";
 import tr_entities from "@locales/tr/entities.json";
 import tr_graph from "@locales/tr/graph.json";
+import tr_guard from "@locales/tr/guard.json";
 import tr_labels from "@locales/tr/labels.json";
+import tr_marketing from "@locales/tr/marketing.json";
 import tr_misc from "@locales/tr/misc.json";
 import tr_overview from "@locales/tr/overview.json";
 import tr_queries from "@locales/tr/queries.json";
@@ -80,6 +86,7 @@ export const en = {
   ...en_auth,
   ...en_autogeo,
   ...en_bot_simulator,
+  ...en_catalog,
   ...en_bots,
   ...en_botsim,
   ...en_chat,
@@ -91,7 +98,9 @@ export const en = {
   ...en_engine,
   ...en_entities,
   ...en_graph,
+  ...en_guard,
   ...en_labels,
+  ...en_marketing,
   ...en_misc,
   ...en_overview,
   ...en_queries,
@@ -116,6 +125,7 @@ export const tr: Record<keyof typeof en, string> = {
   ...tr_auth,
   ...tr_autogeo,
   ...tr_bot_simulator,
+  ...tr_catalog,
   ...tr_bots,
   ...tr_botsim,
   ...tr_chat,
@@ -127,7 +137,9 @@ export const tr: Record<keyof typeof en, string> = {
   ...tr_engine,
   ...tr_entities,
   ...tr_graph,
+  ...tr_guard,
   ...tr_labels,
+  ...tr_marketing,
   ...tr_misc,
   ...tr_overview,
   ...tr_queries,

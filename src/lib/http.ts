@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { ZodError, type ZodType } from "zod";
-import { apiToken, isAuthorized, isSameOrigin, safeEqual } from "./auth";
+import { isApiRequestAuthorized } from "./api-tokens";
+import { apiToken, isSameOrigin, safeEqual } from "./auth";
 
 export class HttpError extends Error {
   constructor(
@@ -29,7 +30,7 @@ export function requireApiToken(request: Request) {
 export async function authorizeModelCalls(request: Request, paid: () => string[], what: string) {
   const token = apiToken();
   if (token) {
-    if (!(await isAuthorized(request, token))) throw new HttpError(401, "Unauthorized");
+    if (!(await isApiRequestAuthorized(request, token))) throw new HttpError(401, "Unauthorized");
     return;
   }
   const billed = paid();
@@ -95,4 +96,12 @@ export function text(body: string, contentType: string, status = 200) {
     status,
     headers: { "content-type": contentType, "cache-control": "public, max-age=300" },
   });
+}
+
+/**
+ * Settings changes and calls that reach other services (Nextcloud, Dify, crawling): with API_TOKEN the proxy already
+ * checked the bearer/session; without it only the dashboard itself (same origin) may trigger them.
+ */
+export function requireDashboardOrToken(request: Request) {
+  if (!apiToken() && !isSameOrigin(request)) throw new HttpError(403, "Without API_TOKEN, this action is only accepted from the dashboard", { code: "same_origin_required" });
 }

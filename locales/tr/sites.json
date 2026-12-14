@@ -1,6 +1,8 @@
 {
   "sites.tabs.overview": "Genel Bakış",
   "sites.tabs.actions": "Ne Yapılmalı?",
+  "sites.tabs.products": "Ürünler",
+  "sites.tabs.marketing": "Marketing",
   "sites.tabs.studio": "İçerik Stüdyosu",
   "sites.tabs.graph": "Bilgi Grafı",
   "sites.tabs.bots": "AI Bot Teşhis",

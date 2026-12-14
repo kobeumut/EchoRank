@@ -73,8 +73,15 @@ export type ActionDetails = {
   snippet?: Snippet;
   title_key?: string;
   title_params?: Record<string, unknown>;
+  /** Catalog Guard items */
+  source?: string;
+  severity?: "critical" | "major" | "minor";
+  review?: boolean;
+  fix?: string | null;
+  productName?: string;
 };
 export type ActionItem = {
+  taskLink?: { taskUrl: string | null; provider: string } | null;
   id: string;
   title: string;
   description: string | null;

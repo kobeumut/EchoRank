@@ -7,6 +7,8 @@
   "chat.model": "Model",
   "chat.mcp.title": "Use it in Claude Code / Codex (MCP)",
   "chat.mcp.subtitle": "Your coding agent can read this site's scores, actions and ready-made code snippets directly and apply the fixes.",
+  "chat.mcp.token": "Replace $API_TOKEN with a token from {settings}.",
+  "chat.mcp.settingsLink": "Settings → API tokens",
   "chat.mcp.claude": "Claude Code:",
   "chat.mcp.codex": "Codex:",
   "chat.mcp.stdio": "If the server is not running, use local stdio: {command}. Details: {docs}.",

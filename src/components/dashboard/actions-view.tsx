@@ -10,7 +10,7 @@ import { Badge, Button, CodeBlock, cx, EmptyState, ErrorState, inputBase, Segmen
 import { useFormat } from "./use-format";
 
 type StatusView = "open" | "resolved" | "dismissed";
-const STATUS_QUERY: Record<StatusView, string> = { open: "open,in_progress", resolved: "resolved", dismissed: "dismissed" };
+const STATUS_QUERY: Record<StatusView, string> = { open: "open,in_progress,verifying", resolved: "resolved", dismissed: "dismissed" };
 
 function ActionCard({ item, onStatus, busy, highlighted }: { item: ActionItem; onStatus: (status: string) => void; busy: string | null; highlighted: boolean }) {
   const { t, formatDate, tierFor, label } = useFormat();
@@ -44,6 +44,14 @@ function ActionCard({ item, onStatus, busy, highlighted }: { item: ActionItem; o
         <Badge>{label("category", item.category)}</Badge>
         {item.effort && <Badge>{label("effort", item.effort)}</Badge>}
         {item.status === "in_progress" && <Badge tone="warning">{label("actionStatus", "in_progress")}</Badge>}
+        {item.status === "verifying" && <Badge tone="warning">{label("actionStatus", "verifying")}</Badge>}
+        {d.severity && <Badge tone={d.severity === "critical" ? "critical" : d.severity === "major" ? "serious" : "neutral"}>{t(`guard.task.severity.${d.severity}`)}</Badge>}
+        {d.review && <Badge tone="warning">{t("guard.ui.review")}</Badge>}
+        {item.taskLink?.taskUrl && (
+          <a href={item.taskLink.taskUrl} target="_blank" rel="noopener noreferrer" className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+            {t("guard.ui.openTask")} ↗
+          </a>
+        )}
         {typeof d.expected_gain === "number" && d.expected_gain > 0 && (
           <span className="ml-auto text-xs font-medium text-[#006300] dark:text-[#0ca30c]">{t("actions.card.expectedGain", { gain: d.expected_gain.toFixed(1) })}</span>
         )}
@@ -65,6 +73,12 @@ function ActionCard({ item, onStatus, busy, highlighted }: { item: ActionItem; o
             ))}
           </ul>
         </div>
+      )}
+
+      {d.fix && (
+        <p className="mt-3 rounded-lg bg-indigo-50 px-3 py-2 text-sm text-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
+          <span className="font-medium">{t("guard.task.fix")}:</span> {d.fix}
+        </p>
       )}
 
       {urls.length > 0 && (
@@ -94,7 +108,7 @@ function ActionCard({ item, onStatus, busy, highlighted }: { item: ActionItem; o
       )}
 
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-zinc-100 pt-4 dark:border-zinc-800">
-        {item.status === "open" || item.status === "in_progress" ? (
+        {item.status === "open" || item.status === "in_progress" || item.status === "verifying" ? (
           <>
             <Button size="sm" variant="primary" loading={busy === "resolved"} disabled={!!busy} onClick={() => onStatus("resolved")}>
               {t("actions.card.markResolved")}

@@ -83,3 +83,15 @@ Thumbs.db
 # ---- Local AI-assistant / agent tooling ----
 .multica/
 .claude/settings.local.json
+.claude/settings.json
+CLAUDE.md
+.gitattributes
+graphify-out/
+
+# ---- Local working notes, research and client data (never published) ----
+/PLAN.md
+/marketingos.pdf
+/research-marketingos.pdf
+/shadow.db
+# Saved pages of a real shop; the tests use synthetic pages (services/crawler/tests/product_fixtures.py)
+services/crawler/tests/fixtures/products/
