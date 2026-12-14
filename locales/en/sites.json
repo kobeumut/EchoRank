@@ -1,6 +1,8 @@
 {
   "sites.tabs.overview": "Overview",
   "sites.tabs.actions": "What to Do?",
+  "sites.tabs.products": "Products",
+  "sites.tabs.marketing": "Marketing",
   "sites.tabs.studio": "Content Studio",
   "sites.tabs.graph": "Knowledge Graph",
   "sites.tabs.bots": "AI Bot Diagnostics",

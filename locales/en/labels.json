@@ -58,5 +58,9 @@
   "labels.time.yearsAgo_other": "{count} years ago",
   "labels.duration.seconds": "{s} s",
   "labels.duration.minutes": "{m} min {s} s",
-  "labels.duration.hours": "{h} h {m} min"
+  "labels.duration.hours": "{h} h {m} min",
+  "labels.category.product": "Product pages",
+  "labels.category.accuracy": "Manufacturer differences",
+  "labels.category.compliance": "Regulation",
+  "labels.actionStatus.verifying": "Being verified"
 }

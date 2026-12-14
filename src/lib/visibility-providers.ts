@@ -124,13 +124,23 @@ export async function askSearchProvider(provider: VisibilityModel, query: string
 }
 
 /** One prompt, one answer over whichever transport `mode` resolves to (web search stays on, as for visibility checks). */
-export async function askModel(provider: VisibilityModel, prompt: string, mode?: TransportMode, opts: { timeoutMs?: number; cliModels?: CliModels } = {}): Promise<SearchAnswer> {
+export type AskOptions = {
+  /** API request timeout (default 20 s). */
+  timeoutMs?: number;
+  /** CLI timeout (default LLM_CLI_TIMEOUT_MS). */
+  cliTimeoutMs?: number;
+  /** API output cap (default 2000 tokens, enough for search answers; long deliverables need more). */
+  maxOutputTokens?: number;
+  cliModels?: CliModels;
+};
+
+export async function askModel(provider: VisibilityModel, prompt: string, mode?: TransportMode, opts: AskOptions = {}): Promise<SearchAnswer> {
   const config = providerConfig(provider, mode, opts.cliModels);
-  return config.transport === "cli" ? askCli(prompt, config) : askApi(provider, prompt, config, opts.timeoutMs);
+  return config.transport === "cli" ? askCli(prompt, config, opts.cliTimeoutMs) : askApi(provider, prompt, config, opts.timeoutMs, opts.maxOutputTokens);
 }
 
 /** Native fetch only. Never follows citation URLs or provider redirects; secrets stay server-side. */
-async function askApi(provider: VisibilityModel, prompt: string, { key, model }: { key: string; model: string }, timeoutMs = 20_000): Promise<SearchAnswer> {
+async function askApi(provider: VisibilityModel, prompt: string, { key, model }: { key: string; model: string }, timeoutMs = 20_000, maxTokens = 2000): Promise<SearchAnswer> {
   let url: string;
   let body: object;
   let headers: Record<string, string> = { "content-type": "application/json" };
@@ -138,23 +148,23 @@ async function askApi(provider: VisibilityModel, prompt: string, { key, model }:
     case "chatgpt":
       url = "https://api.openai.com/v1/responses";
       headers.Authorization = `Bearer ${key}`;
-      body = { model, input: prompt, tools: [{ type: "web_search" }], max_output_tokens: 2000 };
+      body = { model, input: prompt, tools: [{ type: "web_search" }], max_output_tokens: maxTokens };
       break;
     case "gemini":
       url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
       headers["x-goog-api-key"] = key;
-      body = { contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: 2000 } };
+      body = { contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { maxOutputTokens: maxTokens } };
       break;
     case "claude":
       url = "https://api.anthropic.com/v1/messages";
       headers = { ...headers, "x-api-key": key, "anthropic-version": "2023-06-01" };
-      body = { model, max_tokens: 2000, messages: [{ role: "user", content: prompt }], tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }] };
+      body = { model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }], tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }] };
       break;
     case "perplexity":
       // Sonar compatibility endpoint; isolate migration to Agent API in this adapter.
       url = "https://api.perplexity.ai/chat/completions";
       headers.Authorization = `Bearer ${key}`;
-      body = { model, messages: [{ role: "user", content: prompt }], max_tokens: 2000 };
+      body = { model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens };
   }
   const signal = AbortSignal.timeout(timeoutMs);
   try {

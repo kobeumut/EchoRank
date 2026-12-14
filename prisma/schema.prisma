@@ -46,6 +46,13 @@ model Site {
   entityEnrichments  EntityEnrichment[]
   botSimulations     BotSimulationRecord[]
   syntheticQueries   SyntheticQuery[]
+  products           Product[]
+  brandSources       BrandSource[]
+  monitorRuns        MonitorRun[]
+  notifications      Notification[]
+  complianceLookups  ComplianceLookup[]
+  catalogState       CatalogState?
+  marketingRuns      MarketingRun[]
 }
 
 /// One crawl run over a site. status: queued | running | completed | failed | cancelled
@@ -209,8 +216,9 @@ model ActionItem {
   updatedAt   DateTime  @updatedAt
   resolvedAt  DateTime?
 
-  site  Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
-  audit GeoAudit? @relation(fields: [auditId], references: [id], onDelete: SetNull)
+  site     Site      @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  audit    GeoAudit? @relation(fields: [auditId], references: [id], onDelete: SetNull)
+  taskLink TaskLink?
 
   @@index([siteId, status])
   @@index([siteId, ruleId])
@@ -458,4 +466,378 @@ model AppSetting {
   key       String   @id
   value     Json?
   updatedAt DateTime @updatedAt
+}
+
+/// Personal API token (MCP clients, scripts). Only a SHA-256 hash of the secret is stored; the secret is shown once.
+/// Accepted wherever the API_TOKEN bearer is, except token management itself (a token cannot mint tokens).
+model ApiToken {
+  id         String    @id @default(cuid())
+  name       String
+  /// First characters of the secret, for recognising a token in the list (not enough to use it).
+  prefix     String
+  hash       String    @unique
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+}
+
+// ---- Catalog Guard: product checks, scheduled monitoring, notifications, Nextcloud tasks ----
+
+/// One product page of a site (latest state). kind: cosmetic | supplement | medical_device | other ; status: active | removed | unreachable
+model Product {
+  id             String    @id @default(cuid())
+  siteId         String
+  url            String
+  kind           String    @default("cosmetic")
+  gtin           String?
+  sku            String?
+  name           String
+  /// Raw spelling on the page; brandKey is the normalized key ("la-roche-posay") shared with BrandSource.
+  brand          String?
+  brandKey       String?
+  sizeValue      Float?
+  sizeUnit       String?
+  /// Parsed page fields (description, sections, inci[], price, meta{}, jsonld{} ...), see geo-products output.
+  fields         Json?
+  /// Small copies used by catalog-wide rules (duplicate titles, templated meta descriptions, copied descriptions)
+  /// so they never have to load `fields` for every product.
+  metaTitle       String?
+  metaDescription String?
+  descriptionHash String?
+  /// "|ruleA|ruleB|": rules that fired on the last check, for catalog-wide counts without loading `findings`.
+  ruleIds         String?
+  /// Hash of the normalized fields; rules re-run only when it or rulesVersion changes.
+  contentHash    String?
+  rulesVersion   String?
+  /// Per-page findings of the last check (ruleId, severity, evidence ...), mirrored into ActionItem rows.
+  findings       Json?
+  score          Int?
+  status         String    @default("active")
+  statusCode     Int?
+  lastError      String?
+  sitemapLastmod DateTime?
+  firstSeenAt    DateTime  @default(now())
+  lastFetchedAt  DateTime?
+  lastCheckedAt  DateTime?
+  /// Rotation queue: the worker fetches products whose nextCheckAt is due, oldest first.
+  nextCheckAt    DateTime  @default(now())
+  /// Excluded from manufacturer comparison by the user.
+  compareOptOut  Boolean   @default(false)
+
+  site          Site                 @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  matches       ManufacturerMatch[]
+  discrepancies ProductDiscrepancy[]
+
+  @@unique([siteId, url])
+  @@index([siteId, gtin])
+  @@index([siteId, brandKey])
+  @@index([siteId, status, nextCheckAt])
+}
+
+/// Per-site catalog crawl state (sitemap validators, learned crawl rate, last digests).
+model CatalogState {
+  siteId              String    @id
+  sitemapEtag         String?
+  sitemapLastModified String?
+  lastDiscoveryAt     DateTime?
+  /// Average requests/second of the last window (adaptive rate starts here next time).
+  lastRps             Float?
+  lastWindowStats     Json?
+  lastSiteAuditAt     DateTime?
+  lastDailyDigestAt   DateTime?
+  lastWeeklyDigestAt  DateTime?
+  updatedAt           DateTime  @updatedAt
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+}
+
+/// A brand found in the site's products and its official manufacturer source (discovered automatically).
+/// discoveryStatus: pending | searching | found | needs_review | not_found | overridden ; compareEvery: window | daily | weekly | monthly
+model BrandSource {
+  id               String    @id @default(cuid())
+  siteId           String
+  brandKey         String
+  brandName        String
+  aliases          Json?
+  productCount     Int       @default(0)
+  kinds            Json?
+  gs1Prefixes      Json?
+  active           Boolean   @default(true)
+  selected         Boolean   @default(false)
+  compareEvery     String    @default("weekly")
+  discoveryStatus  String    @default("pending")
+  officialDomain   String?
+  candidates       Json?
+  domainConfidence Float?
+  sitemapUrl       String?
+  profile          Json?
+  robotsOk         Boolean?
+  lastDiscoveredAt DateTime?
+  lastIndexedAt    DateTime?
+  lastComparedAt   DateTime?
+  nextCompareAt    DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  site     Site           @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  products BrandProduct[]
+
+  @@unique([siteId, brandKey])
+  @@index([siteId, selected, nextCompareAt])
+}
+
+/// One product page of a manufacturer site (geo-products brand-index output), used to match and compare products.
+model BrandProduct {
+  id            String   @id @default(cuid())
+  brandSourceId String
+  url           String
+  name          String?
+  gtins         Json?
+  sizes         Json?
+  /// { inci[], inciRaw, usage, warnings, benefits, description, spf }
+  data          Json?
+  contentHash   String?
+  fetchedAt     DateTime @default(now())
+
+  brandSource BrandSource @relation(fields: [brandSourceId], references: [id], onDelete: Cascade)
+
+  @@unique([brandSourceId, url])
+}
+
+/// Product <-> manufacturer page. sourceType: brand_site | open_beauty_facts | open_food_facts | manual
+/// method: gtin | family_size | llm | manual ; status: suggested | confirmed | rejected
+model ManufacturerMatch {
+  id         String    @id @default(cuid())
+  productId  String
+  sourceType String
+  sourceUrl  String
+  method     String
+  confidence Float
+  status     String    @default("suggested")
+  sourceHash String?
+  extracted  Json?
+  fetchedAt  DateTime?
+  comparedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, sourceUrl])
+}
+
+/// Field-level difference between the site and the manufacturer, with quoted evidence.
+/// severity: critical | major | minor ; status: open | accepted | ignored | resolved
+model ProductDiscrepancy {
+  id           String   @id @default(cuid())
+  productId    String
+  matchId      String?
+  field        String
+  siteValue    String?
+  sourceValue  String?
+  severity     String
+  evidence     Json?
+  status       String   @default("open")
+  fingerprint  String
+  actionItemId String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, fingerprint])
+}
+
+/// Cached regulation search (Dify knowledge-base retrieve) for one claim sentence.
+model ComplianceLookup {
+  id          String   @id @default(cuid())
+  siteId      String
+  provider    String
+  fingerprint String
+  query       String
+  result      Json?
+  createdAt   DateTime @default(now())
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@unique([siteId, provider, fingerprint])
+}
+
+/// One monitoring job execution. kind: discovery | product_check | manufacturer | site_audit | task_sync | digest
+/// status: running | completed | partial | failed | window_closed. leaseUntil is an expiring lock (crashed workers release it).
+model MonitorRun {
+  id         String    @id @default(cuid())
+  siteId     String
+  kind       String
+  status     String    @default("running")
+  trigger    String    @default("schedule")
+  leaseUntil DateTime
+  windowId   String?
+  stats      Json?
+  error      String?
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, kind, createdAt])
+  @@index([siteId, kind, status])
+}
+
+/// In-app notification and its outbound deliveries. deliverAfter postpones external channels during quiet hours.
+model Notification {
+  id            String    @id @default(cuid())
+  siteId        String
+  severity      String
+  kind          String
+  title         String
+  body          String?
+  /// Dedup key (e.g. "finding:<ruleId>:<url>"): the same key is not notified again within the mute window.
+  dedupKey      String?
+  actionItemIds Json?
+  link          String?
+  deliverAfter  DateTime  @default(now())
+  /// null until external channels were attempted.
+  deliveredAt   DateTime?
+  deliveries    Json?
+  readAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  site Site @relation(fields: [siteId], references: [id], onDelete: Cascade)
+
+  @@index([siteId, createdAt])
+  @@index([deliveredAt, deliverAfter])
+  @@index([siteId, dedupKey])
+}
+
+/// ActionItem <-> external task (Workhub task / Deck card; both are Deck card ids when Workhub runs on Deck).
+model TaskLink {
+  id           String    @id @default(cuid())
+  actionItemId String    @unique
+  provider     String
+  projectId    Int
+  stackId      Int
+  taskId       Int
+  taskUrl      String?
+  remoteState  Json?
+  verifyAfter  DateTime?
+  verifyAttempts Int     @default(0)
+  syncedAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  actionItem ActionItem @relation(fields: [actionItemId], references: [id], onDelete: Cascade)
+
+  @@index([provider, projectId])
+  @@index([verifyAfter])
+}
+
+// ---- Marketing Hub: AI agent orchestration (docs/marketing-hub.md) ----
+
+/// One marketing goal executed by the agent team. mode: orchestrate (the orchestrator plans a task graph) | direct (one agent works the goal).
+/// status: planning | waiting_approval | running | completed | failed | cancelled. Budget fields stop runaway delegation and cost.
+model MarketingRun {
+  id            String    @id @default(cuid())
+  siteId        String
+  goal          String
+  mode          String    @default("orchestrate")
+  status        String    @default("planning")
+  /// Agent that receives the goal in direct mode (null = the router picks one).
+  entryAgent    String?
+  /// { approvePlan, provider, transport, maxTasks, maxDepth, maxLlmCalls, maxRevisions } as chosen at creation.
+  options       Json?
+  /// Orchestrator ledger: plan summary, facts and assumptions (Magentic-One style task ledger).
+  ledger        Json?
+  llmCalls      Int       @default(0)
+  summary       String?
+  /// Visual report skill output for the final report (KPIs, channel mix, roadmap, risks...); cleared when the report is rewritten.
+  visualReport  Json?
+  error         String?
+  /// Expiring lock while a worker plans or finalizes the run.
+  leaseUntil    DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  finishedAt    DateTime?
+
+  site      Site                @relation(fields: [siteId], references: [id], onDelete: Cascade)
+  tasks     MarketingTask[]
+  events    MarketingEvent[]
+  approvals MarketingApproval[]
+
+  @@index([siteId, createdAt])
+  @@index([status, updatedAt])
+}
+
+/// One unit of work for a specialist agent. status: pending | ready | running | waiting_children | waiting_approval | completed | failed | skipped | cancelled
+/// dependsOn: task ids whose outputs this task needs. parentId: the task that delegated it (its parent resumes when all children end).
+model MarketingTask {
+  id               String    @id @default(cuid())
+  runId            String
+  parentId         String?
+  /// Planner key (unique per run) used to wire dependencies before ids exist.
+  key              String
+  agent            String
+  title            String
+  instructions     String
+  dependsOn        Json?
+  status           String    @default("pending")
+  depth            Int       @default(0)
+  requiresApproval Boolean   @default(false)
+  /// Agents this task was handed through (oldest first); a task never goes back to an agent already in it.
+  handoffs         Json?
+  /// Reviewer / human feedback to address on the next attempt.
+  feedback         Json?
+  revisions        Int       @default(0)
+  attempts         Int       @default(0)
+  output           String?
+  outputSummary    String?
+  error            String?
+  /// Model that produced the output, e.g. "claude:api:claude-sonnet-5-5".
+  modelId          String?
+  leaseUntil       DateTime?
+  notBefore        DateTime?
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  run MarketingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, key])
+  @@index([runId, status])
+  @@index([status, leaseUntil])
+}
+
+/// Append-only run log, including JSON handoffs { brand_id, task_id, input_refs, output_ref, status, approval_id }.
+/// type: run_created | planned | task_started | completed | handoff | delegated | review | approval_requested | approval_decided | retry | failed | budget | cancelled | finished | note
+model MarketingEvent {
+  id        String   @id @default(cuid())
+  runId     String
+  taskId    String?
+  type      String
+  fromAgent String?
+  toAgent   String?
+  message   String?
+  payload   Json?
+  createdAt DateTime @default(now())
+
+  run MarketingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, createdAt])
+}
+
+/// Human gate. kind: plan | output | input | budget ; status: pending | approved | rejected | changes_requested
+model MarketingApproval {
+  id        String    @id @default(cuid())
+  runId     String
+  taskId    String?
+  kind      String
+  status    String    @default("pending")
+  question  String?
+  comment   String?
+  decidedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  run MarketingRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@index([runId, status])
 }

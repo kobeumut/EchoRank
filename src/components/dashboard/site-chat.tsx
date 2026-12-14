@@ -69,6 +69,12 @@ function McpCard() {
   return (
     <Card title={t("chat.mcp.title")} subtitle={t("chat.mcp.subtitle")}>
       <div className="space-y-3 text-xs text-zinc-600 dark:text-zinc-400">
+        <p>
+          <RichText
+            message={t("chat.mcp.token")}
+            slots={{ settings: <a href="/settings" className="text-indigo-600 hover:underline dark:text-indigo-400">{t("chat.mcp.settingsLink")}</a> }}
+          />
+        </p>
         <p>{t("chat.mcp.claude")}</p>
         <CodeBlock language="bash" code={`claude mcp add --transport http echorank ${url} \\\n  --header "Authorization: Bearer $API_TOKEN"`} />
         <p>{t("chat.mcp.codex")}</p>

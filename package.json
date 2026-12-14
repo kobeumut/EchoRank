@@ -41,7 +41,11 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "monitor:worker": "node --env-file-if-exists=.env --import tsx scripts/monitor-worker.ts",
+    "monitor:run": "node --env-file-if-exists=.env --import tsx scripts/monitor-worker.ts --once",
+    "marketing:worker": "node --env-file-if-exists=.env --import tsx scripts/marketing-worker.ts",
+    "marketing:run": "node --env-file-if-exists=.env --import tsx scripts/marketing-worker.ts --once"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -1,6 +1,6 @@
 {
   "settings.title": "Settings",
-  "settings.subtitle": "LLM connection settings that apply server-wide.",
+  "settings.subtitle": "Server-wide LLM connection settings and API tokens for MCP clients.",
   "settings.cli.title": "CLI models",
   "settings.cli.subtitle": "Which model each CLI answers with when the connection type is CLI (key-less, with a subscription sign-in). LLM visibility tests and the site assistant use this choice; if left empty, *_CLI_MODEL from .env applies, and otherwise the CLI's default.",
   "settings.cli.refresh": "Refresh list",
@@ -19,5 +19,24 @@
   "settings.cli.defaultCli": "Default (the CLI's own model)",
   "settings.cli.custom": "Other (enter by hand)…",
   "settings.cli.customPlaceholder": "model name, e.g. claude-opus-5-5",
-  "settings.cli.customLabel": "{title} model name"
+  "settings.cli.customLabel": "{title} model name",
+  "settings.tokens.title": "API tokens (MCP)",
+  "settings.tokens.subtitle": "Tokens for Claude Code, Codex and other MCP / API clients. Each token works like API_TOKEN and can be revoked on its own.",
+  "settings.tokens.open": "{token} is not set on this server, so the API and the MCP endpoint are open and no token is needed. To protect them, set {token} in {env} and restart; then you can create tokens here.",
+  "settings.tokens.name": "Token name",
+  "settings.tokens.namePlaceholder": "e.g. Claude Code – MacBook",
+  "settings.tokens.create": "Create token",
+  "settings.tokens.createdTitle": "Token created: {name}",
+  "settings.tokens.once": "Copy it now: it will not be shown again.",
+  "settings.tokens.done": "Done, hide it",
+  "settings.tokens.claude": "Claude Code:",
+  "settings.tokens.codex": "Codex:",
+  "settings.tokens.created": "Created {date}",
+  "settings.tokens.lastUsed": "Last used {ago}",
+  "settings.tokens.neverUsed": "Never used",
+  "settings.tokens.revoke": "Revoke",
+  "settings.tokens.confirmRevoke": "Yes, revoke",
+  "settings.tokens.revoked": "Token “{name}” revoked.",
+  "settings.tokens.empty": "No tokens yet.",
+  "settings.tokens.note": "Only a hash of each token is stored. A token cannot create or revoke tokens; that takes the dashboard or API_TOKEN itself."
 }

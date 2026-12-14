@@ -7,6 +7,8 @@
   "chat.model": "Model",
   "chat.mcp.title": "Claude Code / Codex'te kullan (MCP)",
   "chat.mcp.subtitle": "Kodlama ajanınız bu sitenin skorlarını, aksiyonlarını ve hazır kod parçalarını doğrudan okuyup düzeltmeleri uygulayabilir.",
+  "chat.mcp.token": "$API_TOKEN yerine {settings} sayfasından aldığınız token’ı kullanın.",
+  "chat.mcp.settingsLink": "Ayarlar → API token’ları",
   "chat.mcp.claude": "Claude Code:",
   "chat.mcp.codex": "Codex:",
   "chat.mcp.stdio": "Sunucu çalışmıyorsa yerel stdio: {command}. Ayrıntılar: {docs}.",

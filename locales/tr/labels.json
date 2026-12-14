@@ -58,5 +58,9 @@
   "labels.time.yearsAgo_other": "{count} yıl önce",
   "labels.duration.seconds": "{s} sn",
   "labels.duration.minutes": "{m} dk {s} sn",
-  "labels.duration.hours": "{h} sa {m} dk"
+  "labels.duration.hours": "{h} sa {m} dk",
+  "labels.category.product": "Ürün sayfaları",
+  "labels.category.accuracy": "Üretici farkları",
+  "labels.category.compliance": "Mevzuat",
+  "labels.actionStatus.verifying": "Doğrulanıyor"
 }

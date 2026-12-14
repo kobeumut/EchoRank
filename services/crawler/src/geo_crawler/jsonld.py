@@ -11,6 +11,8 @@ The TypeScript twin lives in ``src/lib/jsonld.ts``.
 """
 from __future__ import annotations
 
+import html
+import json
 import re
 from typing import Any
 from urllib.parse import urljoin, urlparse
@@ -19,6 +21,62 @@ from .graph import KnowledgeGraph
 from .models import EntityType, RelationType
 
 CONTEXT = "https://schema.org"
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_TRAILING_COMMA = re.compile(r",\s*([}\]])")
+_WRAPPERS = re.compile(r"^\s*(?:<!--|<!\[CDATA\[|//\s*<!\[CDATA\[)|(?:-->|\]\]>|//\s*\]\]>)\s*$")
+
+
+def _unescape_strings(value: Any) -> Any:
+    """HTML entities inside string values (``"L&#39;Or&eacute;al"``) → plain text, recursively."""
+    if isinstance(value, str):
+        return html.unescape(value) if "&" in value and ";" in value else value
+    if isinstance(value, list):
+        return [_unescape_strings(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _unescape_strings(v) for k, v in value.items()}
+    return value
+
+
+def _decode_all(text: str) -> Any:
+    """``json.loads`` that also accepts several concatenated top-level values (returned as a list)."""
+    decoder = json.JSONDecoder(strict=False)
+    text = text.strip()
+    values: list[Any] = []
+    idx = 0
+    while idx < len(text):
+        value, end = decoder.raw_decode(text, idx)
+        values.append(value)
+        idx = end
+        while idx < len(text) and (text[idx].isspace() or text[idx] in ",;"):
+            idx += 1
+    if not values:
+        raise json.JSONDecodeError("empty document", text, 0)
+    return values[0] if len(values) == 1 else values
+
+
+def loads_lenient(raw: str | None) -> Any | None:
+    """Parse a JSON-LD ``<script>`` body the way browsers' and search engines' tolerant parsers do.
+
+    Accepts raw control characters (inside and outside strings), trailing commas, HTML comment / CDATA wrappers,
+    entity-encoded documents (``{&quot;@type&quot;: ...}``), several concatenated objects, and decodes HTML entities in
+    string values. Returns ``None`` when the block cannot be repaired.
+    """
+    if not raw or not raw.strip():
+        return None
+    text = _WRAPPERS.sub("", raw.strip()).strip()
+    candidates = [text]
+    cleaned = _TRAILING_COMMA.sub(r"\1", _CONTROL_CHARS.sub(" ", text))
+    candidates.append(cleaned)
+    if "&quot;" in text or "&#34;" in text or "&#x22;" in text.lower():
+        candidates.append(_TRAILING_COMMA.sub(r"\1", _CONTROL_CHARS.sub(" ", html.unescape(text))))
+    for candidate in candidates:
+        try:
+            return _unescape_strings(_decode_all(candidate))
+        except (json.JSONDecodeError, ValueError, RecursionError):
+            continue
+    return None
+
+
 AVAILABILITY = {
     "in_stock": "InStock", "out_of_stock": "OutOfStock", "pre_order": "PreOrder", "back_order": "BackOrder",
     "discontinued": "Discontinued", "limited": "LimitedAvailability",

@@ -42,9 +42,13 @@ geo-audit = "geo_crawler.audit_cli:main"
 geo-reconcile = "geo_crawler.reconcile_cli:main"
 geo-autogeo = "geo_crawler.scoring.autogeo:main"
 geo-botsim = "geo_crawler.scoring.bot_simulator:main"
+geo-products = "geo_crawler.products.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+geo_crawler = ["data/*.gz", "data/*.json", "data/*.md"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

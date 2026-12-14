@@ -1,7 +1,6 @@
 """HTML -> PageData parsing (headings, meta, OG, Twitter, JSON-LD, microdata, text, links)."""
 from __future__ import annotations
 
-import json
 import logging
 import re
 from typing import Any
@@ -9,6 +8,7 @@ from typing import Any
 from bs4 import BeautifulSoup, Tag
 
 from .blocks import blocks_from_soup
+from .jsonld import loads_lenient
 from .models import Link, PageData
 from .urls import is_crawlable_resource, is_internal, normalize_url
 
@@ -27,18 +27,11 @@ def _parse_json_ld(soup: BeautifulSoup) -> list[dict[str, Any]]:
     blocks: list[dict[str, Any]] = []
     for script in soup.find_all("script", attrs={"type": re.compile(r"application/ld\+json", re.I)}):
         raw = script.string or script.get_text() or ""
-        raw = raw.strip()
-        if not raw:
-            continue
-        try:
-            data = json.loads(raw)
-        except json.JSONDecodeError:
-            # common breakage: trailing commas / control chars
-            try:
-                data = json.loads(re.sub(r",\s*([}\]])", r"\1", raw), strict=False)
-            except json.JSONDecodeError:
+        data = loads_lenient(raw)  # trailing commas, control chars, HTML entities, concatenated objects
+        if data is None:
+            if raw.strip():
                 log.debug("invalid JSON-LD block skipped")
-                continue
+            continue
         blocks.extend(flatten_json_ld(data))
     return blocks
 

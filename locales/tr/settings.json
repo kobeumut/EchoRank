@@ -1,6 +1,6 @@
 {
   "settings.title": "Ayarlar",
-  "settings.subtitle": "Sunucu genelinde geçerli LLM bağlantı ayarları.",
+  "settings.subtitle": "Sunucu genelindeki LLM bağlantı ayarları ve MCP istemcileri için API token’ları.",
   "settings.cli.title": "CLI modelleri",
   "settings.cli.subtitle": "Bağlantı türü CLI olduğunda (anahtarsız, abonelik girişiyle) her CLI'ın hangi modelle yanıt vereceği. LLM görünürlük testleri ve site asistanı bu seçimi kullanır; boş bırakılırsa .env'deki *_CLI_MODEL, o da yoksa CLI'ın varsayılanı geçerlidir.",
   "settings.cli.refresh": "Listeyi yenile",
@@ -19,5 +19,24 @@
   "settings.cli.defaultCli": "Varsayılan (CLI'ın kendi modeli)",
   "settings.cli.custom": "Diğer (elle gir)…",
   "settings.cli.customPlaceholder": "model adı, ör. claude-opus-5-5",
-  "settings.cli.customLabel": "{title} model adı"
+  "settings.cli.customLabel": "{title} model adı",
+  "settings.tokens.title": "API token’ları (MCP)",
+  "settings.tokens.subtitle": "Claude Code, Codex ve diğer MCP / API istemcileri için token’lar. Her token API_TOKEN gibi çalışır ve tek başına iptal edilebilir.",
+  "settings.tokens.open": "Bu sunucuda {token} tanımlı değil; API ve MCP uç noktası açık, token gerekmiyor. Korumak için {env} dosyasında {token} tanımlayıp sunucuyu yeniden başlatın; sonra buradan token oluşturabilirsiniz.",
+  "settings.tokens.name": "Token adı",
+  "settings.tokens.namePlaceholder": "ör. Claude Code – MacBook",
+  "settings.tokens.create": "Token oluştur",
+  "settings.tokens.createdTitle": "Token oluşturuldu: {name}",
+  "settings.tokens.once": "Şimdi kopyalayın: bir daha gösterilmeyecek.",
+  "settings.tokens.done": "Tamam, gizle",
+  "settings.tokens.claude": "Claude Code:",
+  "settings.tokens.codex": "Codex:",
+  "settings.tokens.created": "Oluşturulma: {date}",
+  "settings.tokens.lastUsed": "Son kullanım: {ago}",
+  "settings.tokens.neverUsed": "Hiç kullanılmadı",
+  "settings.tokens.revoke": "İptal et",
+  "settings.tokens.confirmRevoke": "Evet, iptal et",
+  "settings.tokens.revoked": "“{name}” token’ı iptal edildi.",
+  "settings.tokens.empty": "Henüz token yok.",
+  "settings.tokens.note": "Token’ların yalnızca hash’i saklanır. Bir token başka token oluşturamaz veya iptal edemez; bunun için panel ya da API_TOKEN gerekir."
 }
