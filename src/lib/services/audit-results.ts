@@ -333,6 +333,8 @@ export const actionListQuerySchema = z.object({
   category: z.enum(ACTION_CATEGORIES).optional(),
   impact: z.enum(ACTION_IMPACTS).optional(),
   limit: z.coerce.number().int().min(1).max(500).default(100),
+  /** An item to return whatever its status or rank: the one a notification link points at. */
+  include: z.string().regex(/^[a-z0-9]{8,40}$/i).optional(),
 });
 
 /** Action cards ordered by priority (highest first) — the dashboard's "What to do?" list. */
@@ -345,6 +347,10 @@ export async function listActionItems(siteId: string, q: z.infer<typeof actionLi
     take: q.limit,
     include: { taskLink: { select: { taskUrl: true, provider: true } } },
   });
+  if (q.include && !items.some((item) => item.id === q.include)) {
+    const linked = await prisma.actionItem.findFirst({ where: { id: q.include, siteId }, include: { taskLink: { select: { taskUrl: true, provider: true } } } });
+    if (linked) items.unshift(linked);
+  }
   return items;
 }
 

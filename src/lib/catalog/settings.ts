@@ -122,6 +122,8 @@ export const notifySchema = z.object({
   notifyUsers: z.array(z.string().trim().min(1).max(64)).max(20).default([]),
   emailRecipients: z.array(z.email()).max(20).default([]),
   webhookUrl: z.url().nullable().default(null),
+  /** Address of this dashboard as people open it: the base of every link in messages and tasks. */
+  publicUrl: z.url({ protocol: /^https?$/ }).max(300).nullable().default(null),
 }).strict();
 
 export const tasksSchema = z.object({

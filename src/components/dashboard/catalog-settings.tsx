@@ -19,7 +19,7 @@ type Settings = {
   checks: Record<string, boolean>;
   compliance: { provider: string; dify: { enabled: boolean; baseUrl: string | null; datasetId: string | null; searchMethod: string; topK: number; scoreThreshold: number; kbVersion: number; perWindowBudget: number } };
   manufacturerCompare: { enabled: boolean; sources: string[]; autoAcceptDomainScore: number; perWindowBudget: number; llm: { transport: string; provider: string } };
-  notify: { instant: string[]; digest: { daily: string[]; weekly: string[]; dailyAt: string; weeklyDay: string }; quietHours: { enabled: boolean; start: string; end: string }; channels: string[]; muteHours: number; talk: { roomName: string; roomToken: string | null }; notifyUsers: string[]; emailRecipients: string[]; webhookUrl: string | null };
+  notify: { instant: string[]; digest: { daily: string[]; weekly: string[]; dailyAt: string; weeklyDay: string }; quietHours: { enabled: boolean; start: string; end: string }; channels: string[]; muteHours: number; talk: { roomName: string; roomToken: string | null }; notifyUsers: string[]; emailRecipients: string[]; webhookUrl: string | null; publicUrl: string | null };
   tasks: { enabled: boolean; provider: string; minSeverity: string; projectId: number | null; projectTitle: string | null; priorityMap: Record<string, string>; dueDays: Record<string, number | null>; pollMinutes: number };
   nextcloud: { url: string | null; user: string | null };
 };
@@ -64,7 +64,8 @@ export function CatalogSettingsPanel({ siteId, onSaved }: { siteId: string; onSa
   const [saving, setSaving] = useState(false);
   const [ncTest, setNcTest] = useState<NcTest | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [callbackBase, setCallbackBase] = useState("http://host.docker.internal:3000");
+  // Empty until edited: the webhook then uses the address links carry (the usual case, a public HTTPS address).
+  const [callbackBase, setCallbackBase] = useState("");
   const [query, setQuery] = useState({ text: "", kind: "supplement", judge: false });
   const [search, setSearch] = useState<SearchResult | null>(null);
 
@@ -72,7 +73,10 @@ export function CatalogSettingsPanel({ siteId, onSaved }: { siteId: string; onSa
   const [loaded, setLoaded] = useState<View | undefined>(undefined);
   if (view.data && view.data !== loaded) {
     setLoaded(view.data);
-    setS(structuredClone(view.data.settings));
+    const next = structuredClone(view.data.settings);
+    // Not set yet: offer the address this dashboard is open at, so links in messages lead back here once saved.
+    if (!next.notify.publicUrl && typeof window !== "undefined") next.notify.publicUrl = window.location.origin;
+    setS(next);
   }
 
   if (view.error) return <ErrorState error={view.error} onRetry={view.reload} />;
@@ -221,6 +225,9 @@ export function CatalogSettingsPanel({ siteId, onSaved }: { siteId: string; onSa
               </select>
             </div>
           </Field>
+          <Field label={t("guard.settings.publicUrl")} hint={t("guard.settings.publicUrlHint")}>
+            <input type="url" className={inputClass} value={s.notify.publicUrl ?? ""} placeholder="https://echorank.example.com" onChange={(e) => set("notify", { ...s.notify, publicUrl: e.target.value.trim() || null })} />
+          </Field>
           <Field label={t("guard.settings.notifyUsers")} hint={t("guard.settings.listHint")}>
             <input className={inputClass} value={s.notify.notifyUsers.join(", ")} onChange={(e) => set("notify", { ...s.notify, notifyUsers: lines(e.target.value) })} />
           </Field>
@@ -289,9 +296,9 @@ export function CatalogSettingsPanel({ siteId, onSaved }: { siteId: string; onSa
           </div>
           <div className="mt-4 flex flex-wrap items-end gap-2">
             <Field label={t("guard.settings.callbackBase")} hint={t("guard.settings.callbackHint")}>
-              <input className={cx(inputBase, "w-80")} value={callbackBase} onChange={(e) => setCallbackBase(e.target.value)} />
+              <input className={cx(inputBase, "w-80")} value={callbackBase} placeholder={s.notify.publicUrl ?? ""} onChange={(e) => setCallbackBase(e.target.value)} />
             </Field>
-            <Button size="sm" loading={busy === "hook"} onClick={() => action("hook", () => apiFetch<{ uri: string; reused: boolean }>(`/api/sites/${siteId}/integrations/nextcloud/webhook`, { method: "POST", json: { callbackBase } }), (r) => toast.push("success", t("guard.settings.webhookDone", { uri: r.uri })))}>{t("guard.settings.setupWebhook")}</Button>
+            <Button size="sm" loading={busy === "hook"} onClick={() => action("hook", () => apiFetch<{ uri: string; reused: boolean }>(`/api/sites/${siteId}/integrations/nextcloud/webhook`, { method: "POST", json: { callbackBase: callbackBase.trim() || s.notify.publicUrl || undefined } }), (r) => toast.push("success", t("guard.settings.webhookDone", { uri: r.uri })))}>{t("guard.settings.setupWebhook")}</Button>
           </div>
         </div>
       </Card>
