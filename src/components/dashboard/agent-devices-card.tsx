@@ -53,7 +53,7 @@ function ConnectSteps({ origin, secret }: { origin: string; secret?: string }) {
       <p>
         <RichText
           message={t("settings.devices.stepsNote")}
-          slots={{ autostart: mono("echorank daemon autostart enable"), flag: mono("--multica"), start: mono("daemon start"), doc: mono("docs/agent-devices.md") }}
+          slots={{ autostart: mono("echorank daemon autostart enable"), flag: mono("--no-multica"), start: mono("daemon start"), doc: mono("docs/agent-devices.md") }}
         />
       </p>
     </div>

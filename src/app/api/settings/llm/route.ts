@@ -19,7 +19,7 @@ export const GET = handle(async (request) => {
 export const PUT = handle(async (request) => {
   if (!apiToken() && !isSameOrigin(request)) throw new HttpError(403, "Without API_TOKEN, settings can only be changed from the dashboard");
   const input = await parseBody(request, llmSettingsInput);
-  // Choosing where a CLI runs can move prompts to a full-permission multica agent: same rule as managing devices.
+  // Choosing where a CLI runs decides which machine receives every prompt: same rule as managing devices.
   if (input.cliTargets) await requireDeviceManagement(request);
   return json(await saveLlmSettings(input));
 });

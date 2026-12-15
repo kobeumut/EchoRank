@@ -83,7 +83,7 @@ The server URL must be `https://` unless the host is `localhost`, or you pass `-
 
 | Command | |
 | --- | --- |
-| `echorank daemon start` | Start it in the background. `--foreground` keeps it in the terminal instead (what a supervisor wants); `--concurrency <n>` sets how many prompts run at the same time; `--multica` / `--no-multica` allow or refuse jobs for multica agents (off unless `--multica` was given, see [multica](#multica)) |
+| `echorank daemon start` | Start it in the background. `--foreground` keeps it in the terminal instead (what a supervisor wants); `--concurrency <n>` sets how many prompts run at the same time; `--no-multica` stops offering the multica agents on the device and `--multica` offers them again (the default, see [multica](#multica)) |
 | `echorank daemon stop` | Stop it. Running jobs are given time to finish |
 | `echorank daemon restart` | Stop, then start |
 | `echorank daemon status` | Whether it is running, and against which server. `--output json` for scripts |
@@ -138,25 +138,23 @@ Variables read on the device: `ECHORANK_HOME`, `ECHORANK_DEVICE_TOKEN` (for `log
 - **The download.** The install script and `echorank update` verify the program's SHA-256 against the version the server publishes. That catches a damaged or cut-off download; it does not protect against a server you should not trust, because the same server publishes both. Install only from your own EchoRank server, over https.
 - **Direct mode is locked down.** A direct job runs the same invocation as on the server (`runCli` in `src/lib/visibility-cli.ts`): headless, single turn, an empty throw-away working directory, an allow-listed environment (no API keys, and not the device token), `claude --restricted` with only `WebSearch`, `codex` with shell tools off in a read-only sandbox, `agy --sandbox`. Prompts can contain text crawled from third-party sites; this is what keeps a prompt injection from touching your machine. The prompt goes to the CLI on stdin where the CLI supports it.
 - **Results.** The daemon returns the CLI's raw output and the server parses it, so both sides stay in step. On a failure before or around the run (CLI missing, timeout, spawn error) only a code leaves the device: `not_configured`, `timeout`, `provider_error`, ….
-- **The multica gate.** A multica agent is the opposite of the above: it runs with the agent's full permissions (shell, files, repositories, MCP servers) on whichever machine hosts its runtime. Handing it text that may quote a third-party website is a real prompt-injection risk. So multica execution is off unless the daemon was started with `--multica`. Without it the heartbeat still lists the agents but says `enabled: false`, and a multica job that arrives anyway is answered with `not_configured` without multica being called.
-- **Time budget.** `timeoutMs` in a job is the time the asker has left. The daemon uses it as the hard limit of the run and kills the CLI's process group (or cancels the multica run) when it passes.
+- **multica agents are run the same way.** A job for a multica agent does not go to multica: the daemon reads the agent's definition and starts the agent's own CLI itself, with exactly the lock-down above. The agent's instructions are placed in front of the prompt, and its model is used when it is a plain model id. Its skills, MCP servers, custom arguments and custom environment are not used, and nothing is created in the multica workspace. The daemon refuses an agent that it does not itself report (one whose runtime is on another machine), whatever the server asks for.
+- **Time budget.** `timeoutMs` in a job is how long the run may take, counted from the moment the daemon claims it (a job may wait in the queue for a free slot for as long again). The daemon uses it as the hard limit and kills the CLI's process group when it passes.
 
 ## multica
 
-```bash
-echorank daemon start --multica
-```
+When [multica](https://github.com/multica-ai/multica) is installed on the device and its daemon is running, the agents that live on that machine appear in **Settings** next to the plain CLIs, and you can pick one for a CLI slot. EchoRank then uses the agent **as a CLI**:
 
-Turn it on only for agents you would let read untrusted text. When `multica` is on `PATH`, each heartbeat reports its version, whether the local multica daemon is running, and the workspace's agents with the CLI behind each agent's runtime (`claude`, `codex`, `opencode`, …; multica's `antigravity` is reported as `agy`). It uses read-only commands for that: `multica version`, `multica daemon status`, `multica agent list`, `multica runtime list`. The agent list is that of the workspace the `multica` CLI is logged in to and is refreshed every 10 minutes.
+1. The heartbeat lists the agents with read-only commands (`multica version`, `multica daemon status`, `multica agent list`, `multica runtime list`). Only agents that are not archived, whose runtime belongs to this machine's multica daemon, and that are built on `claude`, `codex` or `agy` (multica's `antigravity`) are offered; agents on `opencode`, `copilot`, `pi` and others are left out because EchoRank cannot run those CLIs.
+2. For each prompt the daemon runs `multica agent get <agent> --output json` and takes the agent's `instructions` and `model` from it.
+3. It starts that agent's CLI on the device, locked down like every other job, with the instructions in front of the prompt, and returns the output.
 
-multica has no "answer this prompt" command, so a job for a multica agent is run as an issue:
+No issue, comment, chat or run is created in multica, and the prompt is never sent to it. The multica daemon only has to be running so that EchoRank can tell which agents belong to this machine.
 
-1. `multica issue create --title "EchoRank prompt <job id>" --description-stdin --assignee-id <agent> --status todo --allow-duplicate --output json`, with the prompt on stdin (never in the arguments).
-2. `multica issue runs <issue> --output json` every 3 s until the agent's run is `completed`, `failed` or `cancelled`.
-3. The answer is the run's `result.output`; if the run row carries none, the last text message of `multica issue run-messages <run> --issue <issue> --output json`.
-4. If the job's time runs out first: `multica issue cancel-task <run> --issue <issue>` and the job fails with `timeout`.
+What an agent run through EchoRank does **not** get: its skills, MCP servers, custom arguments, custom environment variables, thinking level and repository checkout. Answers therefore reflect the agent's model and instructions only. If the agent's model is not something its CLI accepts as `--model`, the CLI's error comes back as the job's result.
 
-**Side effect:** every prompt leaves an issue (and its run history) in the multica workspace, assigned to the agent. A visibility batch of 20 prompts creates 20 issues, and the daemon does not close or delete them. Use a dedicated agent, ideally in a dedicated workspace or project, and note that the agent's own instructions and tools shape the answer, so multica numbers are not comparable with direct CLI numbers.
+`echorank daemon start --no-multica` hides the multica agents of a device (the setting is saved); `--multica` brings them back.
+
 
 ## For server operators
 
@@ -172,7 +170,7 @@ multica has no "answer this prompt" command, so a job for a multica agent is run
   | `GET /api/cli/echorank.mjs` | The program (public) |
   | `POST /api/daemon/heartbeat` | Every 30 s: hostname, platform, installed CLIs with version and models, multica state. A device is online while its last heartbeat is younger than 90 s |
   | `POST /api/daemon/jobs/claim` | Long poll (the server holds it up to 25 s) for the next prompt |
-  | `POST /api/daemon/jobs/:id/result` | The raw CLI output, a multica answer, or a sanitized error code |
+  | `POST /api/daemon/jobs/:id/result` | The raw CLI output or a sanitized error code |
 
   The wire format is defined once, in `src/lib/agent-devices/protocol.ts`, and used by both sides.
 - **Development.** From a checkout, `npm run cli -- <command>` runs the CLI from source without building or installing it, for example `npm run cli -- login --server http://localhost:3000` and `npm run cli -- daemon start --foreground`. Point `ECHORANK_HOME` at a scratch directory to keep it apart from an installed copy.
@@ -194,6 +192,7 @@ multica has no "answer this prompt" command, so a job for a multica agent is run
 | A CLI is missing from `echorank agents` | It is not on the `PATH` of the shell you are in. If `echorank agents` lists it but Settings does not, the daemon was started with an older `PATH`: `echorank daemon restart`, or with autostart, `echorank daemon autostart enable` again |
 | A CLI shows no models | The CLI could not list them (`codex debug models`, `agy models`); it still works with its default model |
 | Jobs end with `error:unauthorized` or `error:rate_limited` | The CLI on the device is not signed in, or its subscription quota is used up |
-| Jobs end with `error:not_configured` | The CLI was removed, or a multica job arrived while `--multica` is off, or the multica agent cannot run (runtime offline, archived) |
-| multica agents show as not enabled in Settings | `echorank daemon stop`, then `echorank daemon start --multica` |
+| Jobs end with `error:not_configured` | The CLI was removed, or a multica job arrived while multica agents are hidden (`--no-multica`), or the multica agent is gone, archived, signed out of, or its CLI is not installed |
+| multica agents show as hidden in Settings | The daemon was started with `--no-multica`: `echorank daemon restart --multica` |
+| A multica agent is missing from the list | Its runtime is on another machine, the multica daemon is not running here, or it is built on a CLI other than `claude` / `codex` / `agy` |
 | A job line in the log ends with `dropped (HTTP 404)` | The asker gave up before the answer arrived (the answer took longer than its budget); nothing to do |

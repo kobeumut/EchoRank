@@ -30,13 +30,13 @@ export const MULTICA_AGENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 export const multicaAgent = z.object({
   id: z.string().regex(MULTICA_AGENT_ID_PATTERN),
   name: z.string().max(200),
-  /** The agent CLI behind the multica agent when multica reports it (e.g. "claude", "codex", "opencode"). */
+  /** The agent CLI behind the multica agent: "claude", "codex" or "agy" (others are not reported). */
   provider: z.string().max(50).optional(),
 });
 export const multicaReport = z.object({
   version: z.string().max(100).optional(),
   daemonRunning: z.boolean(),
-  /** True only when the daemon was started with `--multica`: multica agents run with full permissions. */
+  /** False when the daemon was started with `--no-multica`. */
   enabled: z.boolean(),
   agents: z.array(multicaAgent).max(200),
 });
@@ -65,7 +65,8 @@ export type JobVia = (typeof JOB_VIAS)[number];
 
 /**
  * One prompt for the device. `direct`: the daemon runs `cli` itself with the same locked-down invocation the
- * server uses. `multica`: it hands the prompt to multica agent `multicaAgentId`.
+ * server uses. `multica`: it runs the CLI behind multica agent `multicaAgentId` the same way, with that agent's
+ * model and instructions (multica is only read; nothing is created there).
  */
 export const daemonJob = z.object({
   id: z.string(),
@@ -81,11 +82,11 @@ export const claimResponse = z.object({ job: daemonJob.nullable() });
 
 const ERROR_CODES = ["not_configured", "unauthorized", "rate_limited", "timeout", "provider_error", "invalid_response"] as const;
 /**
- * `cli`: the raw output of a direct run, parsed on the server (`parseCliRun`). `text`: a finished answer
- * (multica). `error`: a sanitized code only, never CLI output.
+ * `cli`: the raw output of a run, parsed on the server (`parseCliRun`); it names the CLI when that is not the
+ * job's (a multica agent built on another one). `text`: a finished answer. `error`: a sanitized code only, never CLI output.
  */
 export const jobResult = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("cli"), stdout: z.string().max(4_000_000), stderr: z.string().max(8_000), code: z.number().int().nullable() }),
+  z.object({ kind: z.literal("cli"), cli: z.enum(CLI_NAMES).optional(), stdout: z.string().max(4_000_000), stderr: z.string().max(8_000), code: z.number().int().nullable() }),
   z.object({ kind: z.literal("text"), text: z.string().min(1).max(1_000_000) }),
   z.object({ kind: z.literal("error"), code: z.enum(ERROR_CODES) }),
 ]);
