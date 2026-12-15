@@ -14,6 +14,8 @@ const DISPLAY_CHARS = TOKEN_PREFIX.length + 6;
 const TOUCH_INTERVAL_MS = 60_000;
 
 export const MANAGEMENT_PATH = "/api/settings/tokens";
+/** Closed to personal tokens: managing tokens, and pairing devices (a device receives every prompt sent to it). */
+const SESSION_ONLY_PATHS = [MANAGEMENT_PATH, "/api/settings/devices"];
 
 const hashToken = (secret: string) => createHash("sha256").update(secret).digest("hex");
 
@@ -60,11 +62,11 @@ export async function isPersonalToken(request: Request, now = Date.now()): Promi
 
 /**
  * The API guard with API_TOKEN set: the master bearer or dashboard session (see isAuthorized), or a personal token
- * on any path except token management.
+ * on any path except token and device management.
  */
 export async function isApiRequestAuthorized(request: Request, token: string, pathname = new URL(request.url).pathname): Promise<boolean> {
   if (await isAuthorized(request, token)) return true;
-  if (pathname === MANAGEMENT_PATH || pathname.startsWith(`${MANAGEMENT_PATH}/`)) return false;
+  if (SESSION_ONLY_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return false;
   return isPersonalToken(request);
 }
 

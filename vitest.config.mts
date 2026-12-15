@@ -9,7 +9,7 @@ export default defineConfig({
     // Pinned to `api` so the suite never falls back to a real claude/codex/agy installed on the machine.
     // GEO_AUDIT_BIN and API_TOKEN are blanked so a local .env (loaded by Prisma) cannot start a real audit runner or
     // switch the auth mode in tests (tests that need a token stub it).
-    env: { DATABASE_URL: "file:./test.db", NODE_ENV: "test", LLM_TRANSPORT: "api", GEO_AUDIT_BIN: "", API_TOKEN: "" },
+    env: { DATABASE_URL: `file:./${process.env.TEST_DB_NAME || "test.db"}`, NODE_ENV: "test", LLM_TRANSPORT: "api", GEO_AUDIT_BIN: "", API_TOKEN: "" },
     fileParallelism: false,
   },
 });

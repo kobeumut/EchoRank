@@ -841,3 +841,51 @@ model MarketingApproval {
 
   @@index([runId, status])
 }
+
+// ---- Agent devices: machines running the EchoRank agent daemon (src/lib/agent-devices, docs/agent-devices.md) ----
+
+/// A paired machine whose agent CLIs (claude / codex / agy, or multica agents) answer prompts for this server.
+/// Only a SHA-256 hash of the device token is stored; the secret is shown once when the device is added.
+model AgentDevice {
+  id            String    @id @default(cuid())
+  name          String
+  /// First characters of the token, for recognising a device in the list (not enough to use it).
+  prefix        String
+  hash          String    @unique
+  hostname      String?
+  platform      String?
+  daemonVersion String?
+  /// Last heartbeat report: { clis: [{ cli, version?, models }], multica: { ... } | null } (protocol.ts deviceCapabilities).
+  capabilities  Json?
+  lastSeenAt    DateTime?
+  createdAt     DateTime  @default(now())
+
+  jobs AgentJob[]
+}
+
+/// One prompt queued for a device. status: queued | running | completed | failed
+/// The row is the hand-over point between the process that asks (web server or a worker) and the daemon.
+model AgentJob {
+  id             String    @id @default(cuid())
+  deviceId       String
+  cli            String
+  /// direct (the daemon runs the CLI) | multica (a multica agent on the device)
+  via            String    @default("direct")
+  model          String?
+  multicaAgentId String?
+  prompt         String
+  timeoutMs      Int
+  status         String    @default("queued")
+  /// The daemon's report (protocol.ts jobResult); deleted with the row once the asker has read it.
+  result         Json?
+  createdAt      DateTime  @default(now())
+  claimedAt      DateTime?
+  finishedAt     DateTime?
+  /// After this the asker has given up: unclaimed jobs are never handed out, leftovers are swept.
+  expiresAt      DateTime
+
+  device AgentDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, status, createdAt])
+  @@index([expiresAt])
+}

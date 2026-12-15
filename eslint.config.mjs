@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // The bundled `echorank` CLI (npm run build:cli).
+    "dist-cli/**", "cli/**",
   ]),
 ]);
 

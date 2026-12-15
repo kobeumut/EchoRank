@@ -57,6 +57,11 @@ engine (`services/crawler`) that the web app can run for every audit.
   ([details](docs/mcp.md#site-assistant-chatbot)).
 - **MCP server for coding agents.** Claude Code, Codex and any MCP client can read scores, prioritized fixes with ready-made
   snippets, pages and AutoGEO rewrites, mark fixes resolved and re-run audits ([setup](docs/mcp.md)).
+- **Agent devices.** Run the `claude` / `codex` / `agy` CLIs on your own machine instead of the server. One command
+  installs the standalone `echorank` CLI (`curl -fsSL https://raw.githubusercontent.com/kobeumut/EchoRank/main/install.sh | sh`);
+  `echorank login` pairs the device with a token from Settings and `echorank daemon start` runs it in the background. It
+  makes outbound requests only and can also hand prompts to [multica](https://github.com/multica-ai/multica) agents
+  ([setup and security model](docs/agent-devices.md)).
 - **Catalog Guard (product checks).** Reads every product page of a shop like a search bot inside configurable night
   windows, checks SEO / GEO / Schema.org, INCI spelling, cosmetic and food-supplement claims, optionally compares
   products with the manufacturer's own site (found automatically per brand), notifies through Nextcloud Talk and tracks
@@ -538,6 +543,7 @@ Tests never call paid providers: HTTP is mocked and the database is a throw-away
 | [`docs/bot-simulator.md`](docs/bot-simulator.md) | Live AI crawler simulation, WAF and render diagnosis |
 | [`docs/wikidata.md`](docs/wikidata.md) | Wikidata reconciliation and JSON-LD `@graph` |
 | [`docs/catalog-guard.md`](docs/catalog-guard.md) | Product checks, monitoring windows, manufacturer comparison, Dify regulation search, Nextcloud tasks |
+| [`docs/agent-devices.md`](docs/agent-devices.md) | Agent devices: the daemon that runs the CLIs (or multica agents) on your own machine, pairing, security model |
 | [`docs/marketing-hub.md`](docs/marketing-hub.md) | Marketing Hub: agent team, orchestration engine, approval gates, worker, API |
 | [`services/crawler/README.md`](services/crawler/README.md) | Python engine: CLIs, graph model, scoring pillars |
 
