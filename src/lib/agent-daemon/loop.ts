@@ -1,10 +1,10 @@
 import os from "node:os";
 import type { DaemonJob, DeviceCapabilities, HeartbeatInput, JobResult } from "../agent-devices/protocol";
-import { cliModelFromEnv, resolveCli, runCli, type CliName } from "../visibility-cli";
+import { cliModelFromEnv, resolveCli, runCli } from "../visibility-cli";
 import { ProviderError } from "../visibility-errors";
 import { DaemonHttpError, UnauthorizedError, type DaemonClient } from "./client";
 import { sleep as realSleep } from "./exec";
-import { agentCli, readAgent, resolveMultica, withInstructions } from "./multica";
+import { resolveMultica, runMulticaJob } from "./multica";
 
 /** Replaced with the package.json version when the `echorank` CLI is bundled (scripts/build-cli.ts). */
 declare const __ECHORANK_VERSION__: string | undefined;
@@ -14,40 +14,25 @@ export const DAEMON_VERSION = typeof __ECHORANK_VERSION__ === "string" ? __ECHOR
 
 const error = (code: Extract<JobResult, { kind: "error" }>["code"]): JobResult => ({ kind: "error", code });
 
-const AGENT_READ_MS = 15_000;
-
 /**
- * Runs one claimed job on this device, always with the same locked-down invocation as the server, and returns the
- * raw output (the server parses it). `direct`: the CLI the job names. `multica`: the CLI behind multica agent
- * `job.multicaAgentId`, with that agent's model and instructions; multica itself is only read, never asked to run
- * anything. `job.timeoutMs` is the hard budget either way.
+ * Runs one claimed job on this device. `direct`: the CLI the job names, with the same locked-down invocation as
+ * the server; the raw output goes back (the server parses it). `multica`: the prompt goes to multica agent
+ * `job.multicaAgentId` as a private chat message and the agent's reply comes back; only when multica was enabled
+ * for the daemon, and only for an agent this device reports. `job.timeoutMs` is the hard budget either way.
  */
 export async function executeJob(job: DaemonJob, { multicaEnabled, detect }: { multicaEnabled: boolean; detect?: () => Promise<DeviceCapabilities> }): Promise<JobResult> {
   try {
-    let cli: CliName = job.cli;
-    let model = job.model;
-    let prompt = job.prompt;
-    let timeoutMs = job.timeoutMs;
     if (job.via === "multica") {
-      const multica = multicaEnabled ? resolveMultica() : null;
-      if (!multica || !job.multicaAgentId || !detect) return error("not_configured");
-      // Not only the server's word for it: the agent must be one this device reports (on a runtime of this machine).
-      const agent = (await detect()).multica?.agents.find((a) => a.id === job.multicaAgentId);
-      const agentsCli = agentCli(agent?.provider);
-      if (!agentsCli) return error("not_configured");
-      const started = Date.now();
-      const definition = await readAgent(multica, job.multicaAgentId, Math.min(AGENT_READ_MS, timeoutMs));
-      if (!definition) return error("not_configured");
-      cli = agentsCli;
-      model = definition.model;
-      prompt = withInstructions(definition.instructions, prompt);
-      timeoutMs = Math.max(1_000, timeoutMs - (Date.now() - started));
+      if (!multicaEnabled || !resolveMultica() || !detect) return error("not_configured");
+      // Not only the server's word for it: the agent must be one this device lists.
+      if (!(await detect()).multica?.agents.some((agent) => agent.id === job.multicaAgentId)) return error("not_configured");
+      return await runMulticaJob(job);
     }
-    const bin = resolveCli(cli);
+    const bin = resolveCli(job.cli);
     if (!bin) return error("not_configured");
-    const { stdout, stderr, code } = await runCli(prompt, { cli, bin, model: model ?? cliModelFromEnv(cli) }, timeoutMs);
+    const { stdout, stderr, code } = await runCli(job.prompt, { cli: job.cli, bin, model: job.model ?? cliModelFromEnv(job.cli) }, job.timeoutMs);
     // runCli stops collecting stderr at 8 000 characters but the last chunk may overshoot the protocol's limit.
-    return { kind: "cli", ...(cli !== job.cli ? { cli } : {}), stdout, stderr: stderr.slice(0, 8_000), code };
+    return { kind: "cli", stdout, stderr: stderr.slice(0, 8_000), code };
   } catch (err) {
     return error(err instanceof ProviderError ? err.code : "provider_error");
   }

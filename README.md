@@ -60,7 +60,7 @@ engine (`services/crawler`) that the web app can run for every audit.
 - **Agent devices.** Run the `claude` / `codex` / `agy` CLIs on your own machine instead of the server. One command
   installs the standalone `echorank` CLI (`curl -fsSL https://raw.githubusercontent.com/kobeumut/EchoRank/main/install.sh | sh`);
   `echorank login` pairs the device with a token from Settings and `echorank daemon start` runs it in the background. It
-  makes outbound requests only and can also run the [multica](https://github.com/multica-ai/multica) agents of that machine as CLIs
+  makes outbound requests only and can also send prompts to your [multica](https://github.com/multica-ai/multica) agents (as private chats, without opening issues)
   ([setup and security model](docs/agent-devices.md)).
 - **Catalog Guard (product checks).** Reads every product page of a shop like a search bot inside configurable night
   windows, checks SEO / GEO / Schema.org, INCI spelling, cosmetic and food-supplement claims, optionally compares

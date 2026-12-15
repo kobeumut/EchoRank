@@ -177,7 +177,6 @@ describe("routing a CLI to a device", () => {
       ["CLI missing", await newDevice({ clis: [{ cli: "codex", models: [] }] }), direct],
       ["multica not installed", await newDevice(), agent],
       ["multica not enabled", await newDevice({ multica: multica({ enabled: false }) }), agent],
-      ["multica daemon stopped", await newDevice({ multica: multica({ daemonRunning: false }) }), agent],
       ["multica agent gone", await newDevice({ multica: multica({ agents: [] }) }), agent],
     ];
     for (const [label, device, target] of cases) {

@@ -30,13 +30,15 @@ export const MULTICA_AGENT_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 export const multicaAgent = z.object({
   id: z.string().regex(MULTICA_AGENT_ID_PATTERN),
   name: z.string().max(200),
-  /** The agent CLI behind the multica agent: "claude", "codex" or "agy" (others are not reported). */
+  /** The agent CLI behind the multica agent when multica reports it (e.g. "claude", "codex", "opencode"). */
   provider: z.string().max(50).optional(),
+  /** The model set on the agent in multica, when it is a plain model id. Shown in Settings; multica decides it. */
+  model: z.string().regex(CLI_MODEL_PATTERN).optional(),
 });
 export const multicaReport = z.object({
   version: z.string().max(100).optional(),
   daemonRunning: z.boolean(),
-  /** False when the daemon was started with `--no-multica`. */
+  /** True only when the daemon was started with `--multica`: multica agents run with full permissions. */
   enabled: z.boolean(),
   agents: z.array(multicaAgent).max(200),
 });
@@ -65,8 +67,8 @@ export type JobVia = (typeof JOB_VIAS)[number];
 
 /**
  * One prompt for the device. `direct`: the daemon runs `cli` itself with the same locked-down invocation the
- * server uses. `multica`: it runs the CLI behind multica agent `multicaAgentId` the same way, with that agent's
- * model and instructions (multica is only read; nothing is created there).
+ * server uses. `multica`: it sends the prompt to multica agent `multicaAgentId` as a private chat message
+ * (no issue is opened; the chat is deleted afterwards) and returns the agent's reply.
  */
 export const daemonJob = z.object({
   id: z.string(),
@@ -82,8 +84,8 @@ export const claimResponse = z.object({ job: daemonJob.nullable() });
 
 const ERROR_CODES = ["not_configured", "unauthorized", "rate_limited", "timeout", "provider_error", "invalid_response"] as const;
 /**
- * `cli`: the raw output of a run, parsed on the server (`parseCliRun`); it names the CLI when that is not the
- * job's (a multica agent built on another one). `text`: a finished answer. `error`: a sanitized code only, never CLI output.
+ * `cli`: the raw output of a run, parsed on the server (`parseCliRun`); it may name the CLI when that is not the
+ * job's. `text`: a finished answer (a multica agent's reply). `error`: a sanitized code only, never CLI output.
  */
 export const jobResult = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("cli"), cli: z.enum(CLI_NAMES).optional(), stdout: z.string().max(4_000_000), stderr: z.string().max(8_000), code: z.number().int().nullable() }),

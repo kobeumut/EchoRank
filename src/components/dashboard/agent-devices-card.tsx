@@ -19,7 +19,7 @@ export type AgentDevice = {
   createdAt: string;
   capabilities: {
     clis: { cli: "claude" | "codex" | "agy"; version?: string; models: { id: string; label: string }[] }[];
-    multica: { version?: string; daemonRunning: boolean; enabled: boolean; agents: { id: string; name: string; provider?: string }[] } | null;
+    multica: { version?: string; daemonRunning: boolean; enabled: boolean; agents: { id: string; name: string; provider?: string; model?: string }[] } | null;
   };
 };
 type DeviceList = { devices: AgentDevice[] };
@@ -53,7 +53,7 @@ function ConnectSteps({ origin, secret }: { origin: string; secret?: string }) {
       <p>
         <RichText
           message={t("settings.devices.stepsNote")}
-          slots={{ autostart: mono("echorank daemon autostart enable"), flag: mono("--no-multica"), start: mono("daemon start"), doc: mono("docs/agent-devices.md") }}
+          slots={{ autostart: mono("echorank daemon autostart enable"), flag: mono("--multica"), start: mono("daemon start"), doc: mono("docs/agent-devices.md") }}
         />
       </p>
     </div>
@@ -83,9 +83,7 @@ function DeviceRow({ device, onRemoved }: { device: AgentDevice; onRemoved: () =
     ? null
     : !multica.enabled
       ? t("settings.devices.multicaDisabled")
-      : !multica.daemonRunning
-        ? t("settings.devices.multicaStopped")
-        : t("settings.devices.multicaAgents", { count: multica.agents.length });
+      : t("settings.devices.multicaAgents", { count: multica.agents.length });
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">

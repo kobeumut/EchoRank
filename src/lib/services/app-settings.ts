@@ -53,7 +53,7 @@ function resolveTarget(cli: CliName, target: StoredTarget, devices: DeviceView[]
   const multica = device?.capabilities.multica;
   const offered = target.via === "direct"
     ? !!device?.capabilities.clis.some((c) => c.cli === cli)
-    : !!multica?.enabled && multica.daemonRunning && multica.agents.some((a) => a.id === target.multicaAgentId);
+    : !!multica?.enabled && multica.agents.some((a) => a.id === target.multicaAgentId);
   return { ...target, deviceName: device?.name ?? "", available: !!device?.online && offered };
 }
 
