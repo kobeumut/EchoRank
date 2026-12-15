@@ -84,7 +84,7 @@ function describeCapabilities({ clis, multica }: DeviceCapabilities): string[] {
     : ["No claude / codex / agy CLI found on PATH"];
   lines.push("");
   if (!multica) return [...lines, "multica: not installed"];
-  lines.push(`multica: ${multica.version ?? "installed"}, daemon ${multica.daemonRunning ? "running" : "not running"}, agents ${multica.enabled ? "offered" : 'hidden (offer them with "echorank daemon start --multica")'}`);
+  lines.push(`multica: ${multica.version ?? "installed"}, daemon ${multica.daemonRunning ? "running" : "not running"}, prompts ${multica.enabled ? "enabled" : 'disabled (allow with "echorank daemon start --multica")'}`);
   if (multica.agents.length) lines.push(...table([["AGENT", "NAME", "CLI"], ...multica.agents.map((a) => [a.id, a.name, a.provider ?? "-"])]));
   return lines;
 }
@@ -102,7 +102,7 @@ async function login(ctx: Ctx, flags: Flags): Promise<number> {
   try { previous = readConfig(home(ctx)); } catch { /* replaced below */ }
   const prefs = { ...(previous?.multica !== undefined ? { multica: previous.multica } : {}), ...(previous?.concurrency ? { concurrency: previous.concurrency } : {}) };
 
-  const capabilities = await createDetector({ multicaEnabled: prefs.multica ?? true })();
+  const capabilities = await createDetector({ multicaEnabled: prefs.multica ?? false })();
   // The proof that URL and token belong together; a 401 throws before anything is saved.
   const { device } = await createClient({ server: serverUrl, token, fetch: ctx.fetch }).heartbeat(buildHeartbeat(capabilities));
   writeConfig(home(ctx), { serverUrl, token, ...(insecure ? { insecure: true } : {}), ...prefs, deviceName: device.name });
@@ -151,7 +151,7 @@ function savePreferences(ctx: Ctx, config: CliConfig, flags: Flags): CliConfig {
 async function foreground(ctx: Ctx, config: CliConfig): Promise<number> {
   const dir = home(ctx);
   const server = checkServerUrl(config.serverUrl, config.insecure);
-  const multica = config.multica ?? true;
+  const multica = config.multica ?? false;
   const concurrency = config.concurrency ?? DEFAULT_CONCURRENCY;
   const other = claimPid(dir);
   if (other) throw new CliError(`The daemon is already running (pid ${other})`);
@@ -307,7 +307,7 @@ async function daemonStatus(ctx: Ctx, flags: Flags): Promise<number> {
   const service = manager(ctx);
   const state = running?.state ?? null;
   // What the running daemon was started with wins over a preference saved since.
-  const multicaEnabled = state?.multica ?? config?.multica ?? true;
+  const multicaEnabled = state?.multica ?? config?.multica ?? false;
   const capabilities = await createDetector({ multicaEnabled })();
   const uptimeSeconds = state ? Math.max(0, Math.round((Date.now() - Date.parse(state.startedAt)) / 1000)) : null;
   // Built field by field: the token must never be one of them.
@@ -410,8 +410,8 @@ async function autostart(ctx: Ctx, _flags: Flags, [action = "status"]: string[])
 
 async function agents(ctx: Ctx, flags: Flags): Promise<number> {
   const format = outputFormat(flags);
-  let multicaEnabled = true;
-  try { multicaEnabled = readConfig(home(ctx))?.multica ?? true; } catch { /* no usable config: the default */ }
+  let multicaEnabled = false;
+  try { multicaEnabled = readConfig(home(ctx))?.multica ?? false; } catch { /* no usable config: report multica as disabled */ }
   const capabilities = await createDetector({ multicaEnabled })();
   if (format === "json") ctx.out(JSON.stringify(capabilities, null, 2));
   else for (const line of describeCapabilities(capabilities)) ctx.out(line);
@@ -455,9 +455,10 @@ async function update(ctx: Ctx): Promise<number> {
 
 const output = { output: { type: "string" } } satisfies ParseArgsConfig["options"];
 const START_DETAILS = `  --foreground        Run in this terminal instead of the background (service managers use this)
-  --no-multica        Do not offer the multica agents on this device. Saved until --multica.
-  --multica           Offer them again (the default): EchoRank runs the agent's own CLI with the
-                      agent's model and instructions, and creates nothing in multica
+  --multica           Allow prompts to be sent to the multica agents of this device's multica login
+                      (as private chats; no issue is opened). Off by default: multica agents run
+                      with full permissions. Saved until --no-multica.
+  --no-multica        Turn that off again
   --concurrency <n>   Prompts run at the same time, 1-8 (default ${DEFAULT_CONCURRENCY}). Saved.`;
 
 export const COMMANDS: Record<string, Command> = {

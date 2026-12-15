@@ -349,7 +349,7 @@ describe("daemon in the background", () => {
     expect(pid).toBeGreaterThan(0);
     expect(isAlive(pid)).toBe(true);
     expect(readFileSync(paths(home).pid, "utf8").trim()).toBe(String(pid));
-    expect(runningDaemon(home)).toMatchObject({ pid, state: { device: DEVICE, concurrency: 3, multica: true } });
+    expect(runningDaemon(home)).toMatchObject({ pid, state: { device: DEVICE, concurrency: 3, multica: false } });
     // The token is not on the daemon's command line, and --concurrency was saved for the next start.
     const args = spawnSync("ps", ["-p", String(pid), "-o", "args="], { encoding: "utf8" }).stdout;
     expect(args).toContain("daemon start --foreground");
@@ -370,7 +370,7 @@ describe("daemon in the background", () => {
     const info = JSON.parse(status.stdout);
     expect(info).toMatchObject({
       version: pkg.version, running: true, pid, paired: true, loggedIn: true, serverUrl: server.url, deviceName: "Test laptop",
-      multicaEnabled: true, concurrency: 3, autostart: { enabled: false }, multica: null, clis: [{ cli: "claude", version: "9.9.9 (Fake Claude)" }],
+      multicaEnabled: false, concurrency: 3, autostart: { enabled: false }, multica: null, clis: [{ cli: "claude", version: "9.9.9 (Fake Claude)" }],
     });
     expect(info.uptimeSeconds).toBeGreaterThanOrEqual(0);
     expect(status.stdout).not.toMatch(/erd_|token/i);
@@ -381,7 +381,7 @@ describe("daemon in the background", () => {
     expect(statusTable.stdout).not.toContain("erd_");
 
     const logs = await cli(["daemon", "logs", "-n", "20"]);
-    expect(logs.stdout).toMatch(new RegExp(`EchoRank daemon ${pkg.version.replace(/\./g, "\\.")} -> ${server.url} \\(concurrency 3, multica enabled\\)`));
+    expect(logs.stdout).toMatch(new RegExp(`EchoRank daemon ${pkg.version.replace(/\./g, "\\.")} -> ${server.url} \\(concurrency 3, multica disabled\\)`));
     expect(logs.stdout).toContain('Paired as "Test laptop" (dev-1)');
     expect((await cli(["daemon", "logs", "-n", "1"])).stdout.trim().split("\n")).toHaveLength(1);
     await vi.waitFor(() => expect(server.of("/jobs/claim").length).toBeGreaterThan(0), { timeout: 10_000 });

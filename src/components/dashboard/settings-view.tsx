@@ -38,7 +38,7 @@ function decode(value: string): Target | null {
   return via === "multica" && deviceId && multicaAgentId ? { deviceId, via, multicaAgentId } : null;
 }
 
-type Reason = "removed" | "offline" | "cliMissing" | "multicaMissing" | "multicaDisabled" | "multicaStopped" | "agentMissing";
+type Reason = "removed" | "offline" | "cliMissing" | "multicaMissing" | "multicaDisabled" | "agentMissing";
 /** Why `target` cannot run `cli` right now, or null. Mirrors the server's `available` (services/app-settings.ts). */
 function unavailableReason(cli: CliName, target: Target, devices: AgentDevice[]): Reason | null {
   const device = devices.find((d) => d.id === target.deviceId);
@@ -47,7 +47,8 @@ function unavailableReason(cli: CliName, target: Target, devices: AgentDevice[])
   const multica = device.capabilities.multica;
   if (!multica) return "multicaMissing";
   if (!multica.agents.some((a) => a.id === target.multicaAgentId)) return "agentMissing";
-  return !device.online ? "offline" : !multica.enabled ? "multicaDisabled" : multica.daemonRunning ? null : "multicaStopped";
+  // The agent runs wherever its multica runtime is, so the multica daemon of this device does not have to be up.
+  return !device.online ? "offline" : !multica.enabled ? "multicaDisabled" : null;
 }
 
 /** Models to offer for `cli` at `target`: this server's list, the device's report, or none (a multica agent decides). */
@@ -105,6 +106,7 @@ function CliCard({ cli, devices, model, target, onModel, onTarget }: {
   const withReason = (label: string, reason: Reason | null) => (reason ? t("settings.cli.target.unavailable", { label, reason: reasonText(reason) }) : label);
   const reason = target ? unavailableReason(cli.cli, target, devices) : null;
   const ready = target ? !reason : cli.serverInstalled;
+  const agentModel = target?.via === "multica" ? devices.find((d) => d.id === target.deviceId)?.capabilities.multica?.agents.find((a) => a.id === target.multicaAgentId)?.model : undefined;
 
   const direct = devices.filter((d) => d.capabilities.clis.some((c) => c.cli === cli.cli));
   const matches = (provider?: string) => !!provider && MULTICA_PROVIDERS[cli.cli].includes(provider.toLowerCase());
@@ -164,7 +166,7 @@ function CliCard({ cli, devices, model, target, onModel, onTarget }: {
           <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200" role="note">
             {t("settings.cli.multicaWarning")}
           </p>
-          <p className="text-xs text-zinc-500">{t("settings.cli.multicaModel")}</p>
+          <p className="text-xs text-zinc-500">{agentModel ? t("settings.cli.multicaModelNamed", { model: agentModel }) : t("settings.cli.multicaModel")}</p>
         </>
       ) : (
         <ModelField
@@ -182,11 +184,16 @@ function CliCard({ cli, devices, model, target, onModel, onTarget }: {
   );
 }
 
-export function SettingsHeader() {
+export function SettingsHeader({ version }: { version: string }) {
   const { t } = useFormat();
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight">{t("settings.title")}</h1>
+      <div className="flex flex-wrap items-baseline gap-3">
+        <h1 className="text-2xl font-bold tracking-tight">{t("settings.title")}</h1>
+        <span className="font-mono text-xs text-zinc-500" title={t("settings.version", { version })}>
+          {t("settings.version", { version })}
+        </span>
+      </div>
       <p className="mt-1 text-sm text-zinc-500">{t("settings.subtitle")}</p>
     </div>
   );
