@@ -62,6 +62,8 @@ engine (`services/crawler`) that the web app can run for every audit.
   `echorank login` pairs the device with a token from Settings and `echorank daemon start` runs it in the background. It
   makes outbound requests only and can also send prompts to your [multica](https://github.com/multica-ai/multica) agents (as private chats, without opening issues)
   ([setup and security model](docs/agent-devices.md)).
+- **Export and import.** Settings → Data downloads everything the server stores as one file and imports it on another
+  EchoRank, asking for each site that is already there whether to keep it, overwrite it or skip it ([how it works](docs/data-transfer.md)).
 - **Catalog Guard (product checks).** Reads every product page of a shop like a search bot inside configurable night
   windows, checks SEO / GEO / Schema.org, INCI spelling, cosmetic and food-supplement claims, optionally compares
   products with the manufacturer's own site (found automatically per brand), notifies through Nextcloud Talk and tracks
@@ -544,6 +546,7 @@ Tests never call paid providers: HTTP is mocked and the database is a throw-away
 | [`docs/wikidata.md`](docs/wikidata.md) | Wikidata reconciliation and JSON-LD `@graph` |
 | [`docs/catalog-guard.md`](docs/catalog-guard.md) | Product checks, monitoring windows, manufacturer comparison, Dify regulation search, Nextcloud tasks |
 | [`docs/agent-devices.md`](docs/agent-devices.md) | Agent devices: the daemon that runs the CLIs (or multica agents) on your own machine, pairing, security model |
+| [`docs/data-transfer.md`](docs/data-transfer.md) | Export and import: moving all data between servers, what happens to records that already exist, API |
 | [`docs/marketing-hub.md`](docs/marketing-hub.md) | Marketing Hub: agent team, orchestration engine, approval gates, worker, API |
 | [`services/crawler/README.md`](services/crawler/README.md) | Python engine: CLIs, graph model, scoring pillars |
 

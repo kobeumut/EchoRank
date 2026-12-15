@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AgentDevicesCard } from "@/components/dashboard/agent-devices-card";
 import { ApiTokensCard } from "@/components/dashboard/api-tokens-card";
+import { DataTransferCard } from "@/components/dashboard/data-transfer-card";
 import { SettingsHeader, SettingsView } from "@/components/dashboard/settings-view";
 import { getT } from "@/lib/i18n/server";
 import { APP_VERSION } from "@/lib/version";
@@ -17,6 +18,7 @@ export default function SettingsPage() {
       <SettingsView />
       <AgentDevicesCard />
       <ApiTokensCard />
+      <DataTransferCard />
     </main>
   );
 }
