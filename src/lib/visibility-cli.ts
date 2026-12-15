@@ -13,7 +13,13 @@ import { ProviderError } from "./visibility-errors";
 export const CLI_NAMES = ["claude", "codex", "agy"] as const;
 export type CliName = (typeof CLI_NAMES)[number];
 export const CLI_FOR: Partial<Record<VisibilityModel, CliName>> = { claude: "claude", chatgpt: "codex", gemini: "agy" };
-export type CliConfig = { cli: CliName; bin: string; model?: string };
+/**
+ * Where a CLI runs when not on this server: a paired device (see src/lib/agent-devices), either its own CLI
+ * (`direct`) or a multica agent on it. `available`: the device is online and still reports that CLI / agent.
+ */
+export type CliTarget = { deviceId: string; deviceName: string; via: "direct" | "multica"; multicaAgentId?: string; available: boolean };
+/** `bin` is empty when `device` is set: the binary is resolved on the device. */
+export type CliConfig = { cli: CliName; bin: string; model?: string; device?: CliTarget };
 
 const ENV_PREFIX: Record<CliName, string> = { claude: "CLAUDE", codex: "CODEX", agy: "AGY" };
 const MAX_OUTPUT = 4_000_000;
@@ -30,7 +36,10 @@ export const cliMaxCalls = () => 2 * Math.max(1, Math.floor(BATCH_BUDGET_MS / cl
 export const cliModelFromEnv = (cli: CliName) => process.env[`${ENV_PREFIX[cli]}_CLI_MODEL`]?.trim() || undefined;
 
 /** Per-CLI model chosen in the dashboard settings; wins over `<NAME>_CLI_MODEL`. Empty = env, then the CLI's default. */
-export type CliModels = Partial<Record<CliName, string>>;
+export type CliModels = Partial<Record<CliName, string>> & {
+  /** Per-CLI device chosen in the dashboard settings; a CLI without an entry runs on this server. */
+  targets?: Partial<Record<CliName, CliTarget>>;
+};
 /** Becomes a CLI argument: no leading "-", so a stored value can never be read as a flag. */
 export const CLI_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]{0,99}$/;
 export const cliModelFor = (cli: CliName, overrides?: CliModels) => overrides?.[cli]?.trim() || cliModelFromEnv(cli);
@@ -132,6 +141,15 @@ export function parseAgyOutput(stdout: string): SearchAnswer {
 
 const PARSERS: Record<CliName, (stdout: string) => SearchAnswer> = { claude: parseClaudeOutput, codex: parseCodexOutput, agy: parseAgyOutput };
 
+const running = new Set<() => void>();
+/**
+ * Kills every agent CLI this process started. They run in their own process groups, so they would survive the
+ * process and its timeout timer; the daemon calls this when it exits with jobs still running.
+ */
+export function killRunningClis() {
+  for (const kill of [...running]) kill();
+}
+
 function run(bin: string, args: string[], { cwd, stdin, timeoutMs }: { cwd: string; stdin?: string; timeoutMs: number }) {
   return new Promise<{ stdout: string; stderr: string; code: number | null }>((resolve, reject) => {
     // Own process group so a timeout also takes down whatever the CLI spawned.
@@ -140,7 +158,8 @@ function run(bin: string, args: string[], { cwd, stdin, timeoutMs }: { cwd: stri
     let stderr = "";
     let settled = false;
     const kill = () => { try { process.kill(-child.pid!, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
-    const finish = (done: () => void) => { if (settled) return; settled = true; clearTimeout(timer); done(); };
+    running.add(kill);
+    const finish = (done: () => void) => { if (settled) return; settled = true; running.delete(kill); clearTimeout(timer); done(); };
     const timer = setTimeout(() => { kill(); finish(() => reject(new ProviderError("timeout"))); }, timeoutMs);
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       stdout += chunk;
@@ -189,17 +208,31 @@ export async function listCliModels(cli: CliName, bin: string): Promise<CliModel
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
 
-/** `timeoutMs`: callers with long deliverables (Marketing Hub agents) pass their own budget; default LLM_CLI_TIMEOUT_MS. */
-export async function askCli(prompt: string, config: CliConfig, timeoutMs = cliTimeoutMs()): Promise<SearchAnswer> {
+export type CliRun = { stdout: string; stderr: string; code: number | null };
+
+/**
+ * Runs the CLI once with the locked-down invocation and returns its raw output. The agent daemon uses this on
+ * a device and sends the output back for `parseCliRun`. Throws ProviderError for timeouts and spawn failures.
+ */
+export async function runCli(prompt: string, config: CliConfig, timeoutMs = cliTimeoutMs()): Promise<CliRun> {
   const cwd = mkdtempSync(path.join(tmpdir(), "geo-cli-"));
   try {
     const { args, stdin } = invocation(config, prompt, cwd, timeoutMs);
-    const { stdout, stderr, code } = await run(config.bin, args, { cwd, stdin, timeoutMs });
-    if (code !== 0) {
-      // Failed CLIs (claude exits 1 with an `is_error` JSON) still explain themselves on stdout or stderr.
-      try { PARSERS[config.cli](stdout); } catch (error) { if (error instanceof ProviderError && error.code !== "invalid_response") throw error; }
-      throw failure(stderr);
-    }
-    return PARSERS[config.cli](stdout);
+    return await run(config.bin, args, { cwd, stdin, timeoutMs });
   } finally { rmSync(cwd, { recursive: true, force: true }); }
+}
+
+/** The answer in a finished run, or the ProviderError the output describes. */
+export function parseCliRun(cli: CliName, { stdout, stderr, code }: CliRun): SearchAnswer {
+  if (code !== 0) {
+    // Failed CLIs (claude exits 1 with an `is_error` JSON) still explain themselves on stdout or stderr.
+    try { PARSERS[cli](stdout); } catch (error) { if (error instanceof ProviderError && error.code !== "invalid_response") throw error; }
+    throw failure(stderr);
+  }
+  return PARSERS[cli](stdout);
+}
+
+/** `timeoutMs`: callers with long deliverables (Marketing Hub agents) pass their own budget; default LLM_CLI_TIMEOUT_MS. */
+export async function askCli(prompt: string, config: CliConfig, timeoutMs = cliTimeoutMs()): Promise<SearchAnswer> {
+  return parseCliRun(config.cli, await runCli(prompt, config, timeoutMs));
 }

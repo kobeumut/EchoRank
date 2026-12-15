@@ -14,4 +14,5 @@ export async function resetDb() {
   // Cascades remove all child rows.
   await prisma.site.deleteMany();
   await prisma.appSetting.deleteMany();
+  await prisma.agentDevice.deleteMany();
 }

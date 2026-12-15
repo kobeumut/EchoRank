@@ -6,6 +6,7 @@ import { HttpError } from "../http";
 import { DEFAULT_LOCALE, type Locale } from "../i18n/config";
 import { serverT } from "../i18n/request";
 import { host, VISIBILITY_MODELS, type VisibilityModel } from "../visibility-analysis";
+import type { CliModels } from "../visibility-cli";
 import { askModel, defaultTransportMode, providerAvailability, providerConfig, ProviderError, TRANSPORT_MODES, type TransportMode } from "../visibility-providers";
 import { getCliModels } from "./app-settings";
 import { buildSiteContext } from "./site-context";
@@ -28,23 +29,25 @@ const API_TIMEOUT_MS = 60_000;
 /** Older turns are dropped first so a long conversation cannot crowd out the site data. */
 const HISTORY_MAX_CHARS = 12_000;
 
-export function defaultChatProvider(mode: TransportMode = defaultTransportMode()): VisibilityModel | null {
+/** `cliModels` carries the device targets: without it a CLI that only runs on a device counts as not configured. */
+export function defaultChatProvider(mode: TransportMode = defaultTransportMode(), cliModels?: CliModels): VisibilityModel | null {
   for (const provider of PROVIDER_ORDER) {
-    try { providerConfig(provider, mode); return provider; } catch { /* not configured */ }
+    try { providerConfig(provider, mode, cliModels); return provider; } catch { /* not configured */ }
   }
   return null;
 }
 
 /** The provider this question would bill to an API key, if any (CLI and unconfigured providers bill nothing). */
-export function paidChatProvider(input: SiteChatInput): VisibilityModel[] {
+export function paidChatProvider(input: SiteChatInput, cliModels?: CliModels): VisibilityModel[] {
   const mode = input.transport ?? defaultTransportMode();
-  const provider = input.provider ?? defaultChatProvider(mode);
-  try { return provider && providerConfig(provider, mode).transport === "api" ? [provider] : []; } catch { return []; }
+  const provider = input.provider ?? defaultChatProvider(mode, cliModels);
+  try { return provider && providerConfig(provider, mode, cliModels).transport === "api" ? [provider] : []; } catch { return []; }
 }
 
 export async function chatOptions() {
   const mode = defaultTransportMode();
-  return { providers: providerAvailability(await getCliModels()), defaultTransport: mode, defaultProvider: defaultChatProvider(mode) };
+  const cliModels = await getCliModels();
+  return { providers: providerAvailability(cliModels), defaultTransport: mode, defaultProvider: defaultChatProvider(mode, cliModels) };
 }
 
 export function trimHistory(messages: SiteChatInput["messages"]) {
@@ -95,9 +98,9 @@ let active = 0;
 /** `locale` selects the language of the site digest and the prompt's default reply language (English unless the request asks otherwise). */
 export async function askSiteChat(siteId: string, input: SiteChatInput, locale: Locale = DEFAULT_LOCALE) {
   const mode = input.transport ?? defaultTransportMode();
-  const provider = input.provider ?? defaultChatProvider(mode);
-  if (!provider) throw new HttpError(503, "No LLM is configured: set an API key + model or install the claude / codex / agy CLI", { code: "not_configured" });
   const cliModels = await getCliModels();
+  const provider = input.provider ?? defaultChatProvider(mode, cliModels);
+  if (!provider) throw new HttpError(503, "No LLM is configured: set an API key + model or install the claude / codex / agy CLI", { code: "not_configured" });
   let config;
   try { config = providerConfig(provider, mode, cliModels); }
   catch { throw new HttpError(503, `${provider} is not configured for the ${mode} transport`, { code: "not_configured" }); }

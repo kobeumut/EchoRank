@@ -1,6 +1,7 @@
 import { apiToken } from "@/lib/auth";
 import { authorizeModelCalls, handle, json, parseBody } from "@/lib/http";
 import { localeFromRequest } from "@/lib/i18n/request";
+import { getCliModels } from "@/lib/services/app-settings";
 import { askSiteChat, chatOptions, paidChatProvider, siteChatInput } from "@/lib/services/site-chat";
 import { getSiteOrThrow } from "@/lib/services/sites";
 
@@ -19,6 +20,8 @@ export const GET = handle<Ctx>(async (_req, { params }) => {
 /** Same rule as visibility checks: API-key calls need API_TOKEN, CLI calls do not (see authorizeModelCalls). */
 export const POST = handle<Ctx>(async (request, { params }) => {
   const input = await parseBody(request, siteChatInput);
-  await authorizeModelCalls(request, () => paidChatProvider(input), "using the site assistant");
+  // The device targets decide which provider answers by default, and so whether an API key would be billed.
+  const cliModels = await getCliModels();
+  await authorizeModelCalls(request, () => paidChatProvider(input, cliModels), "using the site assistant");
   return json(await askSiteChat((await params).id, input, localeFromRequest(request)));
 });

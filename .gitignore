@@ -26,6 +26,8 @@ credentials*.json
 /out/
 /build
 next-env.d.ts
+# The bundled echorank CLI (npm run build:cli), served by /api/cli
+/dist-cli/
 *.tsbuildinfo
 .vercel
 

@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfmake", "undici"],
   outputFileTracingIncludes: {
     "/api/sites/*/reports/runs/*": ["./node_modules/pdfmake/fonts/Roboto/*.ttf"],
+    // The echorank CLI bundle (npm run build:cli), read from disk at request time by the /api/cli routes.
+    "/api/cli/*": ["./dist-cli/*"],
   },
   cacheComponents: true,
   partialPrefetching: true,

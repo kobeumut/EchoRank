@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { VISIBILITY_MODELS, type SearchAnswer, type VisibilityModel } from "./visibility-analysis";
-import { askCli, CLI_FOR, cliModelFor, resolveCli, type CliModels, type CliName } from "./visibility-cli";
+import { askDevice } from "./agent-devices/jobs";
+import { askCli, CLI_FOR, cliModelFor, cliTimeoutMs, resolveCli, type CliModels, type CliName, type CliTarget } from "./visibility-cli";
 import { ProviderError } from "./visibility-errors";
 
 export { ProviderError };
@@ -12,7 +13,7 @@ export const TRANSPORT_MODES = ["auto", "api", "cli"] as const;
 export type TransportMode = (typeof TRANSPORT_MODES)[number];
 export type ProviderConfig =
   | { transport: "api"; modelId: string; key: string; model: string }
-  | { transport: "cli"; modelId: string; cli: CliName; bin: string; model?: string };
+  | { transport: "cli"; modelId: string; cli: CliName; bin: string; model?: string; device?: CliTarget };
 
 export function defaultTransportMode(): TransportMode {
   const value = process.env.LLM_TRANSPORT?.trim().toLowerCase();
@@ -28,10 +29,17 @@ function apiConfig(provider: VisibilityModel): ProviderConfig | null {
 
 function cliConfig(provider: VisibilityModel, cliModels?: CliModels): ProviderConfig | null {
   const cli = CLI_FOR[provider];
-  const bin = cli && resolveCli(cli);
-  if (!cli || !bin) return null;
+  if (!cli) return null;
+  const device = cliModels?.targets?.[cli];
+  // A CLI sent to a device runs there or not at all: an unavailable device never falls back to a local binary.
+  if (device && !device.available) return null;
+  // A multica agent picks its own model, and its answer is not the bare CLI's: a cache id per agent.
+  if (device?.via === "multica") return { transport: "cli", modelId: `cli:${cli}:multica:${device.multicaAgentId}`, cli, bin: "", device };
+  const bin = device ? "" : resolveCli(cli);
+  if (bin === null) return null;
   const model = cliModelFor(cli, cliModels);
-  return { transport: "cli", modelId: `cli:${cli}${model ? `:${model}` : ""}`, cli, bin, model };
+  // Same id on a device as on this server, so moving a CLI does not invalidate the 24-hour answer cache.
+  return { transport: "cli", modelId: `cli:${cli}${model ? `:${model}` : ""}`, cli, bin, model, ...(device ? { device } : {}) };
 }
 
 /** `cliModels`: the dashboard's per-CLI model choice (see services/app-settings.ts); omitted -> `<NAME>_CLI_MODEL`. */
@@ -41,16 +49,17 @@ export function providerConfig(provider: VisibilityModel, mode: TransportMode = 
   return config;
 }
 
-/** What each transport mode would use per model right now. Names only: no keys, no filesystem paths. */
+/** What each transport mode would use per model right now (device targets included). Names only: no keys, no filesystem paths. */
 export function providerAvailability(cliModels?: CliModels) {
   const resolve = (provider: VisibilityModel, mode: TransportMode) => {
-    try { return providerConfig(provider, mode).transport; } catch { return null; }
+    try { return providerConfig(provider, mode, cliModels).transport; } catch { return null; }
   };
+  const pinned = (cli: CliName) => cliModels?.targets?.[cli]?.via === "multica" ? null : cliModelFor(cli, cliModels) ?? null;
   return VISIBILITY_MODELS.map((model) => ({
     model,
     cli: CLI_FOR[model] ?? null,
-    /** Model the CLI is pinned to (settings, then env); null = the CLI's own default. */
-    cliModel: CLI_FOR[model] ? cliModelFor(CLI_FOR[model], cliModels) ?? null : null,
+    /** Model the CLI is pinned to (settings, then env); null = the CLI's own default, or a multica agent's. */
+    cliModel: CLI_FOR[model] ? pinned(CLI_FOR[model]) : null,
     resolved: { auto: resolve(model, "auto"), api: resolve(model, "api"), cli: resolve(model, "cli") },
   }));
 }
@@ -136,7 +145,9 @@ export type AskOptions = {
 
 export async function askModel(provider: VisibilityModel, prompt: string, mode?: TransportMode, opts: AskOptions = {}): Promise<SearchAnswer> {
   const config = providerConfig(provider, mode, opts.cliModels);
-  return config.transport === "cli" ? askCli(prompt, config, opts.cliTimeoutMs) : askApi(provider, prompt, config, opts.timeoutMs, opts.maxOutputTokens);
+  if (config.transport === "api") return askApi(provider, prompt, config, opts.timeoutMs, opts.maxOutputTokens);
+  const { device } = config;
+  return device ? askDevice(prompt, { ...config, device }, opts.cliTimeoutMs ?? cliTimeoutMs()) : askCli(prompt, config, opts.cliTimeoutMs);
 }
 
 /** Native fetch only. Never follows citation URLs or provider redirects; secrets stay server-side. */
