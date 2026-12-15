@@ -10,7 +10,11 @@ import { ProviderError } from "../visibility-errors";
 import { isOnline } from "./devices";
 import { CLAIM_WAIT_MS, jobResult, type DaemonJob, type JobResult, type JobVia } from "./protocol";
 
-/** How long a row outlives the asker's deadline: room for the final poll, and for a crashed asker's leftovers. */
+/**
+ * A job has two clocks. Queued, it may wait for a free slot on the device for as long as it may then run
+ * (`timeoutMs`); claimed, it gets the whole `timeoutMs` again, so a busy device does not eat the run budget.
+ * `expiresAt` is the current clock's end plus this grace: room for the final poll, and for a crashed asker's leftovers.
+ */
 const EXPIRY_GRACE_MS = 15_000;
 const ASK_POLL_MS = 500;
 const CLAIM_POLL_MS = 1_000;
@@ -29,7 +33,8 @@ export async function sweepExpiredJobs(now = Date.now()): Promise<number> {
 /**
  * Queues `prompt` for the device in `config.device` and waits for the daemon's result. Throws ProviderError:
  * `not_configured` when the device is gone, offline or no longer offers the CLI (nothing is queued), `timeout`
- * when no result arrived within `timeoutMs`, otherwise whatever the run reported.
+ * when the job was not claimed within `timeoutMs` or no result arrived within `timeoutMs` of the claim,
+ * otherwise whatever the run reported.
  */
 export async function askDevice(prompt: string, config: CliConfig & { device: CliTarget }, timeoutMs: number, { pollMs = ASK_POLL_MS }: { pollMs?: number } = {}): Promise<SearchAnswer> {
   const { device: target, cli } = config;
@@ -38,7 +43,6 @@ export async function askDevice(prompt: string, config: CliConfig & { device: Cl
   if (!device || !isOnline(device.lastSeenAt)) throw new ProviderError("not_configured");
   await sweepExpiredJobs().catch(() => undefined);
 
-  const deadline = Date.now() + timeoutMs;
   const job = await prisma.agentJob.create({
     data: {
       deviceId: target.deviceId,
@@ -48,17 +52,18 @@ export async function askDevice(prompt: string, config: CliConfig & { device: Cl
       multicaAgentId: target.via === "multica" ? target.multicaAgentId : null,
       prompt,
       timeoutMs,
-      expiresAt: new Date(deadline + EXPIRY_GRACE_MS),
+      expiresAt: new Date(Date.now() + timeoutMs + EXPIRY_GRACE_MS),
     },
     select: { id: true },
   });
   try {
     for (;;) {
-      const row = await prisma.agentJob.findUnique({ where: { id: job.id }, select: { status: true, result: true } });
+      const row = await prisma.agentJob.findUnique({ where: { id: job.id }, select: { status: true, result: true, expiresAt: true } });
       // The device was removed while we waited (jobs cascade).
       if (!row) throw new ProviderError("not_configured");
       if (row.status === "completed" || row.status === "failed") return toAnswer(cli, row.result);
-      const left = deadline - Date.now();
+      // Read from the row each time: the claim moves it (see claimJob).
+      const left = row.expiresAt.getTime() - EXPIRY_GRACE_MS - Date.now();
       if (left <= 0) throw new ProviderError("timeout");
       await sleep(Math.min(pollMs, left));
     }
@@ -88,15 +93,24 @@ export async function claimJob(deviceId: string, { waitMs = CLAIM_WAIT_MS, pollM
   for (;;) {
     if (signal?.aborted) return null;
     const now = Date.now();
-    // `expiresAt - grace` is when the asker gives up; jobs it has (almost) given up on are left to the sweep.
+    // `expiresAt - grace` is when the asker stops waiting for a claim; jobs it has (almost) given up on are left to the sweep.
     const next = await prisma.agentJob.findFirst({
       where: { deviceId, status: "queued", expiresAt: { gt: new Date(now + EXPIRY_GRACE_MS + MIN_JOB_MS) } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
     if (next) {
       // Conditional on the status, so of two concurrent claims exactly one sees count 1.
-      const { count } = await prisma.agentJob.updateMany({ where: { id: next.id, status: "queued" }, data: { status: "running", claimedAt: new Date(now) } });
+      const budget = Math.max(MIN_JOB_MS, Math.min(MAX_JOB_MS, next.timeoutMs));
+      const { count } = await prisma.agentJob.updateMany({
+        where: { id: next.id, status: "queued" },
+        data: { status: "running", claimedAt: new Date(now), expiresAt: new Date(now + budget + EXPIRY_GRACE_MS) },
+      });
       if (!count) continue; // lost the race (or the asker left): look for the next one
+      if (signal?.aborted) {
+        // The daemon hung up while we were claiming: hand the job back instead of leaving it to time out.
+        await prisma.agentJob.updateMany({ where: { id: next.id, status: "running" }, data: { status: "queued", claimedAt: null, expiresAt: next.expiresAt } }).catch(() => undefined);
+        return null;
+      }
       return {
         id: next.id,
         cli: next.cli as CliName,
@@ -104,8 +118,7 @@ export async function claimJob(deviceId: string, { waitMs = CLAIM_WAIT_MS, pollM
         ...(next.model && { model: next.model }),
         ...(next.multicaAgentId && { multicaAgentId: next.multicaAgentId }),
         prompt: next.prompt,
-        // What is left of the asker's patience, not the original budget.
-        timeoutMs: Math.min(MAX_JOB_MS, next.expiresAt.getTime() - EXPIRY_GRACE_MS - now),
+        timeoutMs: budget,
       };
     }
     const left = until - Date.now();

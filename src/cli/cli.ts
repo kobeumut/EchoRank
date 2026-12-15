@@ -11,7 +11,8 @@ import { checkConcurrency, checkServerUrl, checkToken, DEFAULT_CONCURRENCY, Usag
 import { createDetector } from "../lib/agent-daemon/detect";
 import { sleep } from "../lib/agent-daemon/exec";
 import { buildHeartbeat, DAEMON_VERSION, executeJob, runDaemon } from "../lib/agent-daemon/loop";
-import { EXIT_CONFIG, serviceManager, type ServiceManager, type System } from "./service";
+import { killRunningClis } from "../lib/visibility-cli";
+import { EXIT_CONFIG, LAUNCHD_LABEL, serviceManager, type ServiceManager, type System } from "./service";
 import { claimPid, CliError, deleteConfig, homeDir, isAlive, paths, readConfig, readState, releasePid, runningDaemon, writeConfig, writeState, type CliConfig, type DaemonState, type Env } from "./state";
 
 export type Ctx = {
@@ -169,21 +170,32 @@ async function foreground(ctx: Ctx, config: CliConfig): Promise<number> {
   };
   process.on("SIGINT", onSignal);
   process.on("SIGTERM", onSignal);
+  const detect = createDetector({ multicaEnabled: multica });
+  // Also on the forced exit (second signal) and after the drain timeout: nothing keeps running without its timeout.
+  process.once("exit", killRunningClis);
   log(`EchoRank daemon ${DAEMON_VERSION} -> ${server} (concurrency ${concurrency}, multica ${multica ? "enabled" : "disabled"})`);
   try {
     const reason = await runDaemon({
       client: createClient({ server, token: config.token, fetch: ctx.fetch }),
-      detect: createDetector({ multicaEnabled: multica }),
-      runJob: (job) => executeJob(job, { multicaEnabled: multica }),
+      detect,
+      runJob: (job) => executeJob(job, { multicaEnabled: multica, detect }),
       signal: stop.signal,
       concurrency,
       log,
       onPaired: (device) => writeState(dir, { ...state, device }),
     });
-    return reason === "unauthorized" ? EXIT_CONFIG : 0;
+    if (reason !== "unauthorized") return 0;
+    if (ctx.env.XPC_SERVICE_NAME === LAUNCHD_LABEL && !stop.signal.aborted) {
+      // launchd has no "do not restart on this exit status": exiting would start us again every 30 s, forever.
+      log('Idle until "echorank login" and "echorank daemon restart" (or "echorank logout")');
+      await new Promise<void>((resolve) => stop.signal.addEventListener("abort", () => resolve(), { once: true }));
+    }
+    return EXIT_CONFIG;
   } finally {
     release();
     process.off("exit", release);
+    process.off("exit", killRunningClis);
+    killRunningClis();
     process.off("SIGINT", onSignal);
     process.off("SIGTERM", onSignal);
   }
@@ -257,12 +269,15 @@ async function stopDaemon(ctx: Ctx): Promise<boolean> {
   const managed = service?.installed() ?? false;
   if (!running && !managed) return false;
   // Under autostart the service manager must do it: launchd and systemd restart a daemon that is only killed.
-  const stopping = managed ? service!.stop() : Promise.resolve();
+  let serviceDone = !managed;
+  const stopping = managed ? service!.stop().finally(() => { serviceDone = true; }) : Promise.resolve();
   if (!running) { await stopping; return false; }
-  if (!managed) process.kill(running.pid, "SIGTERM");
-  const started = Date.now();
+  let signalled = false;
+  let started = Date.now();
   let told = false;
   while (isAlive(running.pid)) {
+    // Once the service manager is done, a daemon that is still there was started by hand and is ours to stop.
+    if (serviceDone && !signalled) { signalled = true; started = Date.now(); try { process.kill(running.pid, "SIGTERM"); } catch { /* gone in between */ } }
     if (Date.now() - started > STOP_WAIT_MS) throw new CliError(`The daemon (pid ${running.pid}) did not stop. End it with: kill -9 ${running.pid}`);
     if (!told && Date.now() - started > 1_500) { told = true; ctx.out("Waiting for running prompts to finish (the daemon gives them up to 2 minutes) ..."); }
     await sleep(100);

@@ -74,8 +74,8 @@ RestartSec=10
 RestartPreventExitStatus=${EXIT_CONFIG}
 TimeoutStopSec=${STOP_TIMEOUT_S}
 KillMode=mixed
-StandardOutput=append:${spec.logFile}
-StandardError=append:${spec.logFile}
+StandardOutput=append:${spec.logFile.replace(/%/g, "%%")}
+StandardError=append:${spec.logFile.replace(/%/g, "%%")}
 
 [Install]
 WantedBy=default.target

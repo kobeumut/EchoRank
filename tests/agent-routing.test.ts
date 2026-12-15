@@ -57,18 +57,33 @@ function localClaude() {
   chmodSync(file, 0o755);
   vi.stubEnv("CLAUDE_CLI_BIN", file);
 }
-const putSettings = (body: unknown) => {
+// Devices and targets are device management: API_TOKEN (or the dashboard session), never a personal token.
+const putSettings = (body: unknown, bearer = "test-token") => {
   const request = req("/api/settings/llm", { method: "PUT", body });
   request.headers.set("origin", "http://localhost");
+  request.headers.set("authorization", `Bearer ${bearer}`);
   return settingsRoute.PUT(request, undefined as never);
 };
-const getSettings = () => settingsRoute.GET(req("/api/settings/llm"), undefined as never).then((r) => r.json());
+const getSettings = (bearer = "test-token") => {
+  const request = req("/api/settings/llm");
+  request.headers.set("authorization", `Bearer ${bearer}`);
+  return settingsRoute.GET(request, undefined as never).then((r) => r.json());
+};
 const notConfigured = (run: () => unknown) => {
   try { run(); } catch (error) { return error instanceof ProviderError && error.code === "not_configured"; }
   return false;
 };
 
 describe("CLI targets in the LLM settings", () => {
+  it("keeps a caller without API_TOKEN (a personal token) from seeing devices or choosing where a CLI runs", async () => {
+    const device = await prisma.agentDevice.create({ data: { name: "laptop", prefix: "erd_abcd", hash: "h-personal", hostname: "secret-host", lastSeenAt: new Date(), capabilities: { clis: [{ cli: "claude", models: [] }], multica: null } } });
+    const refused = await putSettings({ cliModels: {}, cliTargets: { claude: { deviceId: device.id, via: "direct" } } }, "ert_personal");
+    expect(refused.status).toBe(403);
+    expect((await putSettings({ cliModels: {} }, "ert_personal")).status).toBe(200);
+    expect((await getSettings("ert_personal")).devices).toEqual([]);
+    expect((await getSettings()).devices).toHaveLength(1);
+  });
+
   it("saves a target, returns it with the devices, and keeps it when a PUT has no cliTargets", async () => {
     const device = await newDevice({ multica: multica() });
     const saved = await (await putSettings({ cliModels: { claude: "device-only-model" }, cliTargets: { claude: { deviceId: device.id, via: "direct" }, codex: null } })).json();

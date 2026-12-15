@@ -342,7 +342,21 @@ describe("jobs", () => {
     const fresh = await prisma.agentJob.create({ data: { ...data, expiresAt: new Date(Date.now() + 25_000) } });
     const job = await claimJob(id, { waitMs: 0 });
     expect(job?.id).toBe(fresh.id);
-    expect(job!.timeoutMs).toBeGreaterThan(9_000);
-    expect(job!.timeoutMs).toBeLessThanOrEqual(10_000);
+    // The run budget starts at the claim: the time spent queued is not taken off it, and the row's expiry moves with it.
+    expect(job!.timeoutMs).toBe(1_000);
+    const claimed = await prisma.agentJob.findUniqueOrThrow({ where: { id: fresh.id } });
+    expect(claimed.expiresAt.getTime() - claimed.claimedAt!.getTime()).toBe(16_000);
+  });
+
+  it("gives a job that waited in the queue its whole budget, and hands a claim back when the daemon hung up", async () => {
+    const { id } = await onlineDevice();
+    const expiresAt = new Date(Date.now() + 20_000);
+    const waited = await prisma.agentJob.create({ data: { deviceId: id, cli: "claude", prompt: "q", timeoutMs: 80_000, expiresAt, createdAt: new Date(Date.now() - 75_000) } });
+    // The signal aborts between the lookup and the claim.
+    const gone = new AbortController();
+    const signal = { get aborted() { const was = gone.signal.aborted; gone.abort(); return was; } } as AbortSignal;
+    expect(await claimJob(id, { waitMs: 0, signal })).toBeNull();
+    expect(await prisma.agentJob.findUniqueOrThrow({ where: { id: waited.id } })).toMatchObject({ status: "queued", claimedAt: null, expiresAt });
+    expect((await claimJob(id, { waitMs: 0 }))?.timeoutMs).toBe(80_000);
   });
 });

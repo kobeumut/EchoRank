@@ -95,6 +95,12 @@ export async function recordHeartbeat(deviceId: string, input: HeartbeatInput): 
  * able to pair a machine that then receives every prompt). Without API_TOKEN only the dashboard itself; creating a
  * device stays allowed there, because device tokens are checked either way.
  */
+/** Whether the caller may see devices: everyone without API_TOKEN, otherwise API_TOKEN or the dashboard session (not a personal token). */
+export async function canSeeDevices(request: Request): Promise<boolean> {
+  const token = apiToken();
+  return !token || isAuthorized(request, token);
+}
+
 export async function requireDeviceManagement(request: Request) {
   const token = apiToken();
   if (!token) {

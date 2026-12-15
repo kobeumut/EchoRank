@@ -122,9 +122,20 @@ export function runningDaemon(home: string): RunningDaemon | null {
 export function claimPid(home: string): number | null {
   const other = runningDaemon(home);
   if (other && other.pid !== process.pid) return other.pid;
+  if (other) return null;
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  writeFileSync(paths(home).pid, `${process.pid}\n`, { mode: 0o600 });
-  return null;
+  try {
+    // Exclusive: of two daemons starting at the same moment only one creates the file.
+    writeFileSync(paths(home).pid, `${process.pid}\n`, { mode: 0o600, flag: "wx" });
+    return null;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    const winner = runningDaemon(home);
+    if (winner) return winner.pid === process.pid ? null : winner.pid;
+    // The file was stale and runningDaemon removed it: one more try.
+    writeFileSync(paths(home).pid, `${process.pid}\n`, { mode: 0o600, flag: "wx" });
+    return null;
+  }
 }
 /** Removes the daemon files if `pid` (this process by default) still owns them. */
 export function releasePid(home: string, pid = process.pid) {

@@ -51,7 +51,7 @@
   "settings.devices.once": "Token’ı şimdi kopyalayın: bir daha gösterilmeyecek.",
   "settings.devices.howTo": "Cihaz nasıl bağlanır?",
   "settings.devices.stepInstall": "1. echorank CLI’ını o cihaza kurun (macOS veya Linux, Node.js 20 veya üzeri):",
-  "settings.devices.stepLogin": "2. Bu cihazın token’ıyla oturum açın:",
+  "settings.devices.stepLogin": "2. Oturum açın. Komut yukarıdaki token’ı sorar (oraya yapıştırmak token’ı kabuk geçmişinin dışında tutar):",
   "settings.devices.stepLoginPrompt": "2. Oturum açın. Komut, cihazı eklerken bir kez gösterilen cihaz token’ını sorar:",
   "settings.devices.stepStart": "3. Daemon’ı başlatın (arka planda çalışır):",
   "settings.devices.stepsNote": "Cihazda oturum açtığınızda kendiliğinden yeniden başlaması için {autostart} komutunu çalıştırın. {flag} seçeneğini {start} komutuna yalnızca o cihazdaki multica ajanları kullanılacaksa ekleyin. Ayrıntılar: {doc}.",

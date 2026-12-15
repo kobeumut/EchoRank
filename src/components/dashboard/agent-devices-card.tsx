@@ -47,7 +47,7 @@ function ConnectSteps({ origin, secret }: { origin: string; secret?: string }) {
       <p>{t("settings.devices.stepInstall")}</p>
       <CodeBlock language="bash" code={`curl -fsSL ${origin}/api/cli/install.sh | sh`} />
       <p>{secret ? t("settings.devices.stepLogin") : t("settings.devices.stepLoginPrompt")}</p>
-      <CodeBlock language="bash" code={`echorank login --server ${origin}${secret ? ` --token ${secret}` : ""}`} />
+      <CodeBlock language="bash" code={`echorank login --server ${origin}`} />
       <p>{t("settings.devices.stepStart")}</p>
       <CodeBlock language="bash" code="echorank daemon start" />
       <p>

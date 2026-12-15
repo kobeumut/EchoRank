@@ -141,6 +141,15 @@ export function parseAgyOutput(stdout: string): SearchAnswer {
 
 const PARSERS: Record<CliName, (stdout: string) => SearchAnswer> = { claude: parseClaudeOutput, codex: parseCodexOutput, agy: parseAgyOutput };
 
+const running = new Set<() => void>();
+/**
+ * Kills every agent CLI this process started. They run in their own process groups, so they would survive the
+ * process and its timeout timer; the daemon calls this when it exits with jobs still running.
+ */
+export function killRunningClis() {
+  for (const kill of [...running]) kill();
+}
+
 function run(bin: string, args: string[], { cwd, stdin, timeoutMs }: { cwd: string; stdin?: string; timeoutMs: number }) {
   return new Promise<{ stdout: string; stderr: string; code: number | null }>((resolve, reject) => {
     // Own process group so a timeout also takes down whatever the CLI spawned.
@@ -149,7 +158,8 @@ function run(bin: string, args: string[], { cwd, stdin, timeoutMs }: { cwd: stri
     let stderr = "";
     let settled = false;
     const kill = () => { try { process.kill(-child.pid!, "SIGKILL"); } catch { child.kill("SIGKILL"); } };
-    const finish = (done: () => void) => { if (settled) return; settled = true; clearTimeout(timer); done(); };
+    running.add(kill);
+    const finish = (done: () => void) => { if (settled) return; settled = true; running.delete(kill); clearTimeout(timer); done(); };
     const timer = setTimeout(() => { kill(); finish(() => reject(new ProviderError("timeout"))); }, timeoutMs);
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       stdout += chunk;

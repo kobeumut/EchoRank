@@ -51,7 +51,7 @@
   "settings.devices.once": "Copy the token now: it will not be shown again.",
   "settings.devices.howTo": "How to connect a device",
   "settings.devices.stepInstall": "1. Install the echorank CLI on that device (macOS or Linux, Node.js 20 or newer):",
-  "settings.devices.stepLogin": "2. Sign in with this device's token:",
+  "settings.devices.stepLogin": "2. Sign in. The command asks for the token above (pasting it there keeps it out of your shell history):",
   "settings.devices.stepLoginPrompt": "2. Sign in. The command asks for the device token, which is shown once when you add the device:",
   "settings.devices.stepStart": "3. Start the daemon (it runs in the background):",
   "settings.devices.stepsNote": "To have it start again by itself after you log in to the device, run {autostart}. Add {flag} to {start} only if multica agents on that device will be used. More in {doc}.",

@@ -19,11 +19,14 @@ const error = (code: Extract<JobResult, { kind: "error" }>["code"]): JobResult =
  * the raw output (the server parses it). `multica` only runs when multica was enabled for the daemon.
  * `job.timeoutMs` is what the asker has left, so it is the hard budget either way.
  */
-export async function executeJob(job: DaemonJob, { multicaEnabled }: { multicaEnabled: boolean }): Promise<JobResult> {
+export async function executeJob(job: DaemonJob, { multicaEnabled, detect }: { multicaEnabled: boolean; detect?: () => Promise<DeviceCapabilities> }): Promise<JobResult> {
   try {
     if (job.via === "multica") {
       const bin = multicaEnabled ? resolveMultica() : null;
-      return bin ? await runMulticaJob(bin, job) : error("not_configured");
+      if (!bin) return error("not_configured");
+      // Not only the server's word for it: an agent on someone else's runtime would run the prompt on their machine.
+      if (detect && !(await detect()).multica?.agents.some((agent) => agent.id === job.multicaAgentId)) return error("not_configured");
+      return await runMulticaJob(bin, job);
     }
     const bin = resolveCli(job.cli);
     if (!bin) return error("not_configured");
