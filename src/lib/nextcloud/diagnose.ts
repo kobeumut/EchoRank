@@ -5,7 +5,7 @@ import { prisma } from "../db";
 import { HttpError } from "../http";
 import { asIntegrationRecord, readIntegrationSecret, sealIntegrations } from "../secrets";
 import { CATALOG_SECRETS, readCatalogSettings } from "../catalog/settings";
-import { publicBaseUrl } from "../notifications";
+import { siteBaseUrl } from "../notifications";
 import { chooseProvider, taskContext, clearTaskContextCache } from "../tasks/sync";
 import { ServiceError } from "../net/service-request";
 import { findRoomByName, getCapabilities, listTalkRooms, listWebhooks, nextcloudConfig, registerWebhook, versionAtLeast } from "./client";
@@ -64,7 +64,7 @@ export async function setupNextcloudWebhook(site: Site, opts: { callbackBase?: s
   if (!cfg) throw new HttpError(400, "Nextcloud is not configured", { code: "not_configured" });
   const caps = await getCapabilities(cfg);
   if (!caps.deck || !versionAtLeast(caps.deck.version, "1.18")) throw new HttpError(409, "Deck 1.18+ is required for card webhooks; polling stays active", { code: "deck_too_old" });
-  const base = (opts.callbackBase ?? publicBaseUrl()).replace(/\/+$/, "");
+  const base = (opts.callbackBase ?? siteBaseUrl(site)).replace(/\/+$/, "");
   const uri = `${base}/api/integrations/nextcloud/webhook/${site.id}`;
   let secret: string | undefined;
   try {

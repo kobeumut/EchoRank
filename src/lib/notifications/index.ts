@@ -16,10 +16,14 @@ import { publicRequest } from "../reports/outbound";
 
 export type Delivery = { channel: NotificationChannel; status: "sent" | "failed" | "skipped"; detail: string; at: string };
 
-/** Public base URL of the dashboard, used in links inside messages and tasks. */
+/** Server-wide address of the dashboard (ECHORANK_PUBLIC_URL); a site's own setting comes first, see siteBaseUrl. */
 export const publicBaseUrl = () => (process.env.ECHORANK_PUBLIC_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
-export const actionsLink = (siteId: string) => `${publicBaseUrl()}/sites/${siteId}/actions`;
-export const productsLink = (siteId: string) => `${publicBaseUrl()}/sites/${siteId}/products`;
+type Linked = Pick<Site, "id" | "settings">;
+/** Base of the links in a site's messages and tasks: the address saved in its settings, else ECHORANK_PUBLIC_URL. */
+export const siteBaseUrl = (site: Pick<Site, "settings">) => (readCatalogSettings(site.settings).notify.publicUrl ?? publicBaseUrl()).replace(/\/+$/, "");
+/** The site's issue list; with `itemId` the page scrolls to that issue and highlights it. */
+export const actionsLink = (site: Linked, itemId?: string) => `${siteBaseUrl(site)}/sites/${site.id}/actions${itemId ? `#${itemId}` : ""}`;
+export const productsLink = (site: Linked) => `${siteBaseUrl(site)}/sites/${site.id}/products`;
 
 const MERGE_THRESHOLD = 3;
 const DIGEST_LIST = 20;
@@ -73,7 +77,7 @@ export async function notifyItemChanges(site: Site, changes: ItemChange[], now =
       kind: "finding", severity: c.severity,
       title: t("guard.notify.finding.title", { severity: t(`guard.task.severity.${c.severity}` as never), title: c.item.title }),
       body: findingBody(c.item, t), dedupKey: `finding:${c.item.ruleId}:${c.item.targetUrl ?? c.item.id}`,
-      actionItemIds: [c.item.id], link: actionsLink(site.id), now,
+      actionItemIds: [c.item.id], link: actionsLink(site, c.item.id), now,
     });
     if (n) created++;
   }
@@ -104,7 +108,7 @@ export async function runDigests(site: Site, now = new Date()) {
         const n = await createNotification(site, {
           kind: "digest", severity: picked.some((i) => detailsOf(i).severity === "critical") ? "critical" : picked.some((i) => detailsOf(i).severity === "major") ? "major" : "minor",
           title: serverT(siteLocale(site))("guard.notify.digest.title", { site: site.title, count: picked.length }),
-          body: digestBody(picked, siteLocale(site), site.id), actionItemIds: picked.slice(0, 200).map((i) => i.id), link: actionsLink(site.id), now,
+          body: digestBody(picked, siteLocale(site), site), actionItemIds: picked.slice(0, 200).map((i) => i.id), link: actionsLink(site), now,
         });
         if (n) out.push(n.id);
       }
@@ -114,11 +118,11 @@ export async function runDigests(site: Site, now = new Date()) {
   return out;
 }
 
-function digestBody(items: ActionItem[], locale: Locale, siteId: string) {
+function digestBody(items: ActionItem[], locale: Locale, site: Linked) {
   const t = serverT(locale);
   const lines = items.slice(0, DIGEST_LIST).map((i) => `- ${t(`guard.task.severity.${detailsOf(i).severity ?? "minor"}` as never)}: ${i.title}${i.targetUrl ? ` — ${i.targetUrl}` : ""}`);
   if (items.length > DIGEST_LIST) lines.push(t("guard.notify.digest.more", { count: items.length - DIGEST_LIST }));
-  lines.push("", t("guard.notify.digest.all", { url: actionsLink(siteId) }));
+  lines.push("", t("guard.notify.digest.all", { url: actionsLink(site) }));
   return lines.join("\n");
 }
 
@@ -213,7 +217,7 @@ export async function deliverPending(site: Site, now = new Date()) {
   if (findings.length > MERGE_THRESHOLD) {
     const lines = findings.slice(0, DIGEST_LIST).map((n) => `- ${n.title}${n.body ? `\n  ${n.body.split("\n")[0]}` : ""}`);
     if (findings.length > DIGEST_LIST) lines.push(t("guard.notify.digest.more", { count: findings.length - DIGEST_LIST }));
-    lines.push("", t("guard.notify.digest.all", { url: actionsLink(site.id) }));
+    lines.push("", t("guard.notify.digest.all", { url: actionsLink(site) }));
     batches.push({ notes: findings, title: t("guard.notify.digest.title", { site: site.title, count: findings.length }), body: lines.join("\n"), dedupKey: `batch:${findings[0].id}` });
   } else {
     for (const n of findings) batches.push({ notes: [n], title: n.title, body: [n.body ?? "", n.link ?? ""].filter(Boolean).join("\n"), dedupKey: n.id });
@@ -236,7 +240,7 @@ export async function deliverPending(site: Site, now = new Date()) {
 export async function sendTestNotification(site: Site) {
   const settings = readCatalogSettings(site.settings);
   const t = serverT(siteLocale(site));
-  return sendAll(site, settings, { title: `EchoRank: ${site.title}`, body: t("guard.notify.digest.all", { url: actionsLink(site.id) }), dedupKey: `test:${Date.now()}` });
+  return sendAll(site, settings, { title: `EchoRank: ${site.title}`, body: t("guard.notify.digest.all", { url: actionsLink(site) }), dedupKey: `test:${Date.now()}` });
 }
 
 export { severityAtLeast };

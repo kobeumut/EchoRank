@@ -101,7 +101,7 @@ export function taskDescription(site: Site, item: ActionItem): string {
   if (d.evidence?.length) lines.push("", `**${t("guard.task.evidence")}:**`, ...d.evidence.slice(0, 8).map((e) => `> ${e.replace(/\n/g, " ").slice(0, 400)}`));
   if (d.fix) lines.push("", `**${t("guard.task.fix")}:** ${d.fix}`);
   if (d.review) lines.push("", `_${t("guard.task.review")}_`);
-  lines.push("", `[${t("guard.task.open")}](${actionsLink(site.id)})`, "", `_${t("guard.task.footer")}_`);
+  lines.push("", `[${t("guard.task.open")}](${actionsLink(site, item.id)})`, "", `_${t("guard.task.footer")}_`);
   return lines.filter((l, i, a) => !(l === "" && a[i - 1] === "")).join("\n");
 }
 
@@ -238,7 +238,7 @@ export async function runVerifications(ctx: TaskContext, recheck: Rechecker, now
         prisma.actionItem.update({ where: { id: link.actionItemId }, data: { status: "resolved", resolvedAt: now } }),
         prisma.taskLink.update({ where: { id: link.id }, data: { stackId: layout.stacks.done, verifyAfter: null, remoteState: { ...state, done: true, stackId: layout.stacks.done, closedByEchoRank: true } as Prisma.InputJsonValue, syncedAt: now } }),
       ]);
-      await createNotification(site, { kind: "verification_passed", severity: "info", title: t("guard.notify.verification_passed.title", { title: link.actionItem.title }), body: link.taskUrl ? t("guard.notify.task", { url: link.taskUrl }) : null, actionItemIds: [link.actionItemId], link: actionsLink(site.id), now });
+      await createNotification(site, { kind: "verification_passed", severity: "info", title: t("guard.notify.verification_passed.title", { title: link.actionItem.title }), body: link.taskUrl ? t("guard.notify.task", { url: link.taskUrl }) : null, actionItemIds: [link.actionItemId], link: actionsLink(site, link.actionItemId), now });
       stats.verified++;
     } else {
       const evidence = (result.evidence ?? detailsOf(link.actionItem).evidence ?? []).slice(0, 3).map((e) => `> ${e.slice(0, 300)}`).join("\n");
@@ -253,7 +253,7 @@ export async function runVerifications(ctx: TaskContext, recheck: Rechecker, now
         kind: "verification_failed", severity: (detailsOf(link.actionItem).severity ?? "major") as Severity,
         title: t("guard.notify.verification_failed.title", { title: link.actionItem.title }),
         body: [link.actionItem.targetUrl ? t("guard.notify.page", { url: link.actionItem.targetUrl }) : "", link.taskUrl ? t("guard.notify.task", { url: link.taskUrl }) : ""].filter(Boolean).join("\n"),
-        dedupKey: `verify-failed:${link.actionItemId}:${now.toISOString().slice(0, 13)}`, actionItemIds: [link.actionItemId], link: actionsLink(site.id), now,
+        dedupKey: `verify-failed:${link.actionItemId}:${now.toISOString().slice(0, 13)}`, actionItemIds: [link.actionItemId], link: actionsLink(site, link.actionItemId), now,
       });
       stats.reopened++;
     }
@@ -273,7 +273,7 @@ export async function notifyOverdue(ctx: TaskContext, remote: RemoteTask[], now 
   const n = await createNotification(site, {
     kind: "task_overdue", severity: "major", title: t("guard.notify.task_overdue.title", { site: site.title, count: overdue.length }),
     body: lines.join("\n"), dedupKey: `overdue:${now.toISOString().slice(0, 10)}`,
-    actionItemIds: overdue.map((r) => byTask.get(r.id)!.actionItemId), link: layout.url ?? actionsLink(site.id), now,
+    actionItemIds: overdue.map((r) => byTask.get(r.id)!.actionItemId), link: layout.url ?? actionsLink(site), now,
   });
   return n ? overdue.length : 0;
 }

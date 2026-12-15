@@ -13,7 +13,7 @@ import { Prisma, type MarketingRun, type MarketingTask, type Site } from "@prism
 import { prisma } from "../db";
 import { DEFAULT_LOCALE, type Locale } from "../i18n/config";
 import { serverT } from "../i18n/request";
-import { createNotification, publicBaseUrl } from "../notifications";
+import { createNotification, siteBaseUrl } from "../notifications";
 import { buildSiteContext } from "../services/site-context";
 import { siteLocale } from "../services/sites";
 import { getCliModels } from "../services/app-settings";
@@ -416,7 +416,7 @@ async function finalizeRun(run: MarketingRun, deps: EngineDeps) {
     await createNotification(site, {
       kind: "marketing", severity: status === "completed" ? "info" : "major",
       title: t(status === "completed" ? "marketing.notify.completed" : "marketing.notify.failed", { goal: clip(run.goal, 80) }),
-      body: clip(summary, 1500), link: `${publicBaseUrl()}/sites/${site.id}/marketing?run=${run.id}`, dedupKey: `marketing:${run.id}`, now,
+      body: clip(summary, 1500), link: `${siteBaseUrl(site)}/sites/${site.id}/marketing?run=${run.id}`, dedupKey: `marketing:${run.id}`, now,
     }).catch(() => null);
   }
 }

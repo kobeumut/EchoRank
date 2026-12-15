@@ -158,7 +158,9 @@ export function ActionsView() {
   const [onlySnippets, setOnlySnippets] = useState(false);
   const [busy, setBusy] = useState<{ id: string; status: string } | null>(null);
   const [hash, setHash] = useState<string | null>(null);
-  const list = useApi<{ items: ActionItem[] }>(`/api/sites/${siteId}/actions?status=${STATUS_QUERY[statusView]}&limit=500`, { version });
+  // A link from a notification or task names one issue (#id): ask for it even when it is closed or ranked past the limit.
+  const [linked] = useState(() => (typeof window !== "undefined" && /^#[a-z0-9]{8,40}$/i.test(window.location.hash) ? window.location.hash.slice(1) : ""));
+  const list = useApi<{ items: ActionItem[] }>(`/api/sites/${siteId}/actions?status=${STATUS_QUERY[statusView]}&limit=500${linked ? `&include=${linked}` : ""}`, { version });
 
   useEffect(() => {
     if (!list.data) return;
