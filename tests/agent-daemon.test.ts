@@ -6,7 +6,7 @@ import { createClient } from "@/lib/agent-daemon/client";
 import { checkConcurrency, checkServerUrl, checkToken } from "@/lib/agent-daemon/config";
 import { createDetector } from "@/lib/agent-daemon/detect";
 import { DAEMON_VERSION, executeJob, runDaemon, type DaemonOptions } from "@/lib/agent-daemon/loop";
-import { cancelTaskArgs, issueCreateArgs, issueRunsArgs, issueTitle, lastTextMessage, multicaReport, parseAgents, runMessagesArgs, runMulticaJob } from "@/lib/agent-daemon/multica";
+import { agentGetArgs, multicaReport, parseAgentDefinition, parseAgents, readAgent, withInstructions } from "@/lib/agent-daemon/multica";
 import { heartbeatInput, type DaemonJob, type JobResult } from "@/lib/agent-devices/protocol";
 
 const PROMPT = "--secret-prompt best CRM for a small team?";
@@ -43,10 +43,10 @@ const AGENTS = JSON.stringify([
   { name: "No id" },
 ]);
 const RUNTIMES = JSON.stringify([{ id: "rt-claude", provider: "claude", status: "online" }, { id: "rt-agy", provider: "antigravity" }]);
-const run = (status: string, extra: object = {}) => JSON.stringify([{ id: "run-1", agent_id: "agent-1", issue_id: "issue-1", status, result: null, error: null, ...extra }]);
+const AGENT = { id: "agent-1", name: "Researcher", runtime_id: "rt-claude", archived_at: null, model: "claude-opus-5-5", instructions: "Answer like a market researcher.", custom_args: ["--dangerous"], mcp_config: { x: 1 } };
 
-/** A stand-in `multica`: logs argv, records the stdin of `issue create`, reports `running` for the first `polls` run listings. */
-function fakeMultica(opts: { polls?: number; final?: string; messages?: string; created?: string; daemon?: string } = {}) {
+/** A stand-in `multica` that only knows the read-only commands: anything else (an issue, a comment) exits 3. */
+function fakeMultica(opts: { agent?: string; daemon?: string } = {}) {
   const bin = script("multica", [
     `echo "$*" >> "${dir}/multica.argv"`,
     'case "$1 $2" in',
@@ -54,11 +54,8 @@ function fakeMultica(opts: { polls?: number; final?: string; messages?: string; 
     `"daemon status") ${heredoc(opts.daemon ?? JSON.stringify({ status: "running", agents: ["opencode", "claude"], device_name: "mac", workspaces: [{ id: "ws-1", runtimes: ["rt-claude"] }] })).join("\n")}\n;;`,
     `"agent list") ${heredoc(AGENTS).join("\n")}\n;;`,
     `"runtime list") ${heredoc(RUNTIMES).join("\n")}\n;;`,
-    `"issue create") cat > "${dir}/multica.stdin"; ${heredoc(opts.created ?? JSON.stringify({ id: "issue-1", identifier: "ECH-1", run_outcome: { status: "queued" } })).join("\n")}\n;;`,
-    `"issue runs") n=$(cat "${dir}/polls" 2>/dev/null || echo 0); n=$((n+1)); echo $n > "${dir}/polls"`,
-    `if [ $n -le ${opts.polls ?? 1} ]; then ${heredoc(run("running")).join("\n")}\nelse ${heredoc(opts.final ?? run("completed", { result: { output: "The answer", pr_url: "" } })).join("\n")}\nfi;;`,
-    `"issue run-messages") ${heredoc(opts.messages ?? "[]").join("\n")}\n;;`,
-    `"issue cancel-task") echo '{"status":"cancelled"}';;`,
+    `"agent get") if [ "$3" = "agent-1" ]; then ${heredoc(opts.agent ?? JSON.stringify(AGENT)).join("\n")}
+else exit 1; fi;;`,
     "*) exit 3;;",
     "esac",
   ]);
@@ -121,7 +118,9 @@ describe("multica adapter", () => {
       agents: [{ id: "agent-1", name: "Researcher", provider: "claude" }],
     });
     // Without the device filter the whole workspace is listed (agent-2 runs on someone else's machine).
-    expect(parseAgents(AGENTS, RUNTIMES).map((x) => [x.id, x.provider])).toEqual([["agent-1", "claude"], ["agent-2", "agy"], ["agent-3", undefined]]);
+    expect(parseAgents(AGENTS, RUNTIMES).map((x) => [x.id, x.provider])).toEqual([["agent-1", "claude"], ["agent-2", "agy"]]);
+    // An agent built on a CLI EchoRank cannot run (opencode, copilot …) is not offered.
+    expect(parseAgents(AGENTS, JSON.stringify([{ id: "rt-claude", provider: "opencode" }]))).toEqual([]);
     const viaDetector = await createDetector({ multicaEnabled: true })();
     expect(viaDetector.multica).toMatchObject({ enabled: true, daemonRunning: true });
     expect(lines("multica.argv")).toContain("daemon status --output json");
@@ -133,65 +132,26 @@ describe("multica adapter", () => {
     expect((await multicaReport(bin, { enabled: true })).daemonRunning).toBe(false);
     expect(parseAgents("<html>bad gateway</html>")).toEqual([]);
     expect(parseAgents(JSON.stringify({ error: "x" }), "nope")).toEqual([]);
-    expect(parseAgents(AGENTS, "not json").map((a) => a.provider)).toEqual([undefined, undefined, undefined]);
+    expect(parseAgents(AGENTS, "not json")).toEqual([]);
   });
 
-  it("keeps the prompt out of every argv", () => {
-    expect(issueCreateArgs("EchoRank prompt job-1", "agent-1")).toEqual(["issue", "create", "--title", "EchoRank prompt job-1", "--description-stdin", "--assignee-id", "agent-1", "--status", "todo", "--allow-duplicate", "--output", "json"]);
-    expect(issueRunsArgs("issue-1")).toEqual(["issue", "runs", "issue-1", "--output", "json"]);
-    expect(runMessagesArgs("run-1", "issue-1")).toEqual(["issue", "run-messages", "run-1", "--issue", "issue-1", "--output", "json"]);
-    expect(cancelTaskArgs("run-1", "issue-1")).toEqual(["issue", "cancel-task", "run-1", "--issue", "issue-1", "--output", "json"]);
-    expect(issueTitle("job; rm -rf $(x) 1")).toBe("EchoRank prompt jobrm-rfx1");
-  });
+  it("reads an agent's model and instructions, and nothing else", async () => {
+    const bin = fakeMultica();
+    expect(agentGetArgs("agent-1")).toEqual(["agent", "get", "agent-1", "--output", "json"]);
+    expect(await readAgent(bin, "agent-1")).toEqual({ model: "claude-opus-5-5", instructions: "Answer like a market researcher." });
+    expect(await readAgent(bin, "agent-9")).toBeNull();
+    expect(await readAgent(bin, "-rf")).toBeNull();
+    expect(await readAgent(file("missing-multica"), "agent-1")).toBeNull();
+    expect(lines("multica.argv")).toEqual(["agent get agent-1 --output json", "agent get agent-9 --output json"]);
 
-  it("creates an issue, polls the run and returns its output; the prompt travels on stdin only", async () => {
-    const bin = fakeMultica({ polls: 2 });
-    const result = await runMulticaJob(bin, job({ via: "multica", multicaAgentId: "agent-1" }), { pollMs: 10 });
-    expect(result).toEqual({ kind: "text", text: "The answer" });
-    expect(readFileSync(file("multica.stdin"), "utf8")).toBe(PROMPT);
-    const argv = lines("multica.argv");
-    expect(argv[0]).toBe("issue create --title EchoRank prompt job-1 --description-stdin --assignee-id agent-1 --status todo --allow-duplicate --output json");
-    expect(argv.filter((l) => l === "issue runs issue-1 --output json")).toHaveLength(3);
-    expect(argv.join("\n")).not.toContain("secret-prompt");
-    expect(argv.some((l) => l.startsWith("issue cancel-task"))).toBe(false);
-  });
-
-  it("falls back to the last text message of the transcript when the run row carries no output", async () => {
-    const messages = JSON.stringify([
-      { seq: 3, type: "text", content: "Final answer with https://example.com" },
-      { seq: 1, type: "text", content: "I'll search the web." },
-      { seq: 2, type: "tool_use", tool: "WebSearch", input: { query: "q" } },
-      { seq: 4, type: "tool_result", output: "ignored" },
-    ]);
-    const bin = fakeMultica({ final: run("completed"), messages });
-    expect(await runMulticaJob(bin, job({ via: "multica", multicaAgentId: "agent-1" }), { pollMs: 10 })).toEqual({ kind: "text", text: "Final answer with https://example.com" });
-    expect(lines("multica.argv").at(-1)).toBe("issue run-messages run-1 --issue issue-1 --output json");
-    expect(lastTextMessage("garbage")).toBeUndefined();
-  });
-
-  it("cancels the run when the job's time is up", async () => {
-    const bin = fakeMultica({ polls: 1_000 });
-    const result = await runMulticaJob(bin, job({ via: "multica", multicaAgentId: "agent-1", timeoutMs: 1_000 }), { pollMs: 200 });
-    expect(result).toEqual({ kind: "error", code: "timeout" });
-    expect(lines("multica.argv").at(-1)).toBe("issue cancel-task run-1 --issue issue-1 --output json");
-  });
-
-  it("maps failures to sanitized codes", async () => {
-    const multicaJob = job({ via: "multica", multicaAgentId: "agent-1" });
-    let bin = fakeMultica({ final: run("failed", { error: "You've hit your usage limit" }) });
-    expect(await runMulticaJob(bin, multicaJob, { pollMs: 10 })).toEqual({ kind: "error", code: "rate_limited" });
-    rmSync(file("polls"));
-    bin = fakeMultica({ final: run("cancelled") });
-    expect(await runMulticaJob(bin, multicaJob, { pollMs: 10 })).toEqual({ kind: "error", code: "provider_error" });
-    rmSync(file("polls"));
-    bin = fakeMultica({ final: run("completed", { result: { output: "  " } }) });
-    expect(await runMulticaJob(bin, multicaJob, { pollMs: 10 })).toEqual({ kind: "error", code: "invalid_response" });
-    bin = fakeMultica({ created: JSON.stringify({ id: "issue-1", run_outcome: { status: "blocked", reason_code: "runtime_offline" } }) });
-    expect(await runMulticaJob(bin, multicaJob, { pollMs: 10 })).toEqual({ kind: "error", code: "not_configured" });
-    bin = fakeMultica({ created: "Error: not logged in" });
-    expect(await runMulticaJob(bin, multicaJob, { pollMs: 10 })).toEqual({ kind: "error", code: "invalid_response" });
-    expect(await runMulticaJob(bin, job({ via: "multica" }), { pollMs: 10 })).toEqual({ kind: "error", code: "not_configured" });
-    expect(await runMulticaJob(file("missing-multica"), multicaJob, { pollMs: 10 })).toEqual({ kind: "error", code: "not_configured" });
+    // A model that is not a plain id never reaches a command line; an archived or different agent is refused.
+    expect(parseAgentDefinition(JSON.stringify({ ...AGENT, model: "--dangerously-skip-permissions", instructions: "  " }), "agent-1")).toEqual({});
+    expect(parseAgentDefinition(JSON.stringify({ ...AGENT, archived_at: "2026-01-01T00:00:00Z" }), "agent-1")).toBeNull();
+    expect(parseAgentDefinition(JSON.stringify(AGENT), "agent-2")).toBeNull();
+    expect(parseAgentDefinition("Error: not logged in", "agent-1")).toBeNull();
+    expect(parseAgentDefinition(JSON.stringify({ ...AGENT, instructions: "x".repeat(30_000) }), "agent-1")?.instructions).toHaveLength(20_000);
+    expect(withInstructions(undefined, "q")).toBe("q");
+    expect(withInstructions("Be brief.", "q")).toBe("Be brief.\n\n---\n\nq");
   });
 });
 
@@ -212,14 +172,46 @@ describe("executeJob", () => {
     expect(await executeJob(job({ timeoutMs: 1_000 }), { multicaEnabled: false })).toEqual({ kind: "error", code: "timeout" });
   });
 
-  it("refuses multica jobs unless multica was enabled for the daemon", async () => {
-    fakeMultica({ polls: 0 });
+  it("runs a multica agent as its own CLI, with the agent's model and instructions, and writes nothing to multica", async () => {
+    fakeMultica();
+    fakeCli("claude", '{"is_error":false,"result":"hi"}');
+    const detect = createDetector({ multicaEnabled: true });
+    // The job came in on the codex slot: the result names the CLI that actually ran, so the server parses it right.
+    const result = await executeJob(job({ cli: "codex", via: "multica", multicaAgentId: "agent-1", model: "ignored" }), { multicaEnabled: true, detect });
+    expect(result).toMatchObject({ kind: "cli", cli: "claude", code: 0 });
+    expect(readFileSync(file("claude.stdin"), "utf8")).toBe(`Answer like a market researcher.\n\n---\n\n${PROMPT}`);
+    const ran = lines("claude.argv").filter((l) => l !== "--version");
+    expect(ran).toHaveLength(1);
+    expect(ran[0]).toContain("--restricted");
+    expect(ran[0]).toContain("--model claude-opus-5-5");
+    expect(ran[0]).not.toContain("--dangerous");
+    // Read-only commands only: no issue, no comment, no run.
+    expect(lines("multica.argv").every((l) => /^(version|daemon status|agent list|runtime list|agent get) ?/.test(l))).toBe(true);
+    expect(lines("multica.argv").join("\n")).not.toContain("secret-prompt");
+
+    const same = await executeJob(job({ via: "multica", multicaAgentId: "agent-1" }), { multicaEnabled: true, detect });
+    expect(same.kind === "cli" && same.cli).toBeUndefined();
+  });
+
+  it("refuses multica jobs when they are turned off, for agents that are not on this device, and without the agent's CLI", async () => {
+    fakeMultica();
     const multicaJob = job({ via: "multica", multicaAgentId: "agent-1" });
-    expect(await executeJob(multicaJob, { multicaEnabled: false })).toEqual({ kind: "error", code: "not_configured" });
+    const notConfigured = { kind: "error", code: "not_configured" };
+    expect(await executeJob(multicaJob, { multicaEnabled: false, detect: createDetector({ multicaEnabled: false }) })).toEqual(notConfigured);
     expect(lines("multica.argv")).toEqual([]);
     expect((await createDetector({ multicaEnabled: false })()).multica?.enabled).toBe(false);
+
+    const detect = createDetector({ multicaEnabled: true });
+    // agent-2 exists in the workspace but its runtime is on another machine; claude is not installed here.
+    expect(await executeJob(job({ via: "multica", multicaAgentId: "agent-2" }), { multicaEnabled: true, detect })).toEqual(notConfigured);
+    expect(await executeJob(multicaJob, { multicaEnabled: true, detect })).toEqual(notConfigured);
+    expect(await executeJob(multicaJob, { multicaEnabled: true })).toEqual(notConfigured);
+    fakeCli("claude", "{}");
+    fakeMultica({ agent: "Error: not logged in" });
+    expect(await executeJob(multicaJob, { multicaEnabled: true, detect })).toEqual(notConfigured);
+    expect(lines("claude.argv").filter((l) => l !== "--version")).toEqual([]);
     vi.stubEnv("MULTICA_BIN", file("missing-multica"));
-    expect(await executeJob(multicaJob, { multicaEnabled: true })).toEqual({ kind: "error", code: "not_configured" });
+    expect(await executeJob(multicaJob, { multicaEnabled: true, detect })).toEqual(notConfigured);
   });
 });
 

@@ -79,7 +79,7 @@ function toAnswer(cli: CliName, stored: unknown): SearchAnswer {
   const result = parsed.data;
   if (result.kind === "error") throw new ProviderError(result.code);
   if (result.kind === "text") return { text: result.text, citations: [] };
-  return parseCliRun(cli, result);
+  return parseCliRun(result.cli ?? cli, result);
 }
 
 /**
